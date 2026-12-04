@@ -1,7 +1,7 @@
 # ANcpLua.Roslyn.Utilities engineering contract
 
 This is the repository's single policy + navigation file for AI agents and
-contributors (`CLAUDE.md` is a symlink to this file). Keep findings in issues,
+contributors. Keep findings in issues,
 PRs, and tests, not in this document. Downstream chain: this repo → `ANcpLua.NET.Sdk` (GitHub-only) →
 `ANcpLua.Agents` → qyl agent runtime, so a broken restore or a signature change
 here propagates the whole way down.

@@ -122,7 +122,7 @@ jobs:
           else
             # Version.props / Directory.Packages.props drive the shipped nuspecs' dependency
             # versions — a dep bump with no src/ change must still publish.
-            CHANGES=$(git diff --name-only "$LATEST_TAG" HEAD -- 'src/**' 'tests/**' 'README.md' 'Version.props' 'Directory.Packages.props' '.github/workflows/nuget-publish.yml' || true)
+            CHANGES=$(git diff --name-only "$LATEST_TAG" HEAD -- 'src/**' 'tests/**' 'README.md' 'Version.props' 'Directory.Packages.props' ':!**/CLAUDE.md' || true)
             if [ -n "$CHANGES" ]; then
               echo "Changes since $LATEST_TAG:"
               echo "$CHANGES"
