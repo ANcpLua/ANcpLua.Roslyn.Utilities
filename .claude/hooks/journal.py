@@ -27,7 +27,7 @@ def classify_edit(path: str) -> str:
     name = p.rsplit("/", 1)[-1]
     if name in ("directory.packages.props", "version.props"):
         return "package_versions"
-    if name in ("claude.md", "agents.md") or "/.claude/" in p:
+    if name == "claude.md" or "/.claude/" in p:
         return "agent_instructions"
     if p.endswith(".cs"):
         return "roslyn_tests" if re.search(r"(?:^|/)tests?[./]|\.tests?\.", p) else "roslyn_symbols"
