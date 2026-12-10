@@ -161,7 +161,10 @@ Publication is GitHub Actions OIDC trusted publishing (`nuget-publish.yml`, envi
 warnings gate, and publishes when the diff since the last release touches anything outside
 `tests/`, `.github/`, `.claude/`, `.config/`, `CHANGELOG.md`, `coverage.runsettings`,
 `renovate.json` and the agent instruction files; a push that changes nothing shipped ends with the
-notice "Nothing to publish". It then tags the built commit `vX.Y.Z` and creates a GitHub release
+notice "Nothing to publish". A change of the `ANcpLuaNetSdkVersion` line alone ships nothing either.
+The SDK brings only the rule set (a `GlobalPackageReference`). If its bump published, SDK →
+Roslyn.Utilities → Analyzers → SDK would release in a loop, as seen on 2026-12-10, so the bump rides
+along with the next shipped change. It then tags the built commit `vX.Y.Z` and creates a GitHub release
 whose notes come from the commits. A push needs no tag and no wait for a running publish. The run
 fails with the fix in its message when `VERSION` is below the highest release or the version's tag
 belongs to another commit. A new package ID needs its own NuGet trusted-publisher policy. A manual

@@ -123,8 +123,11 @@ jobs:
             exit 1
           fi
           last=$(stable --merged HEAD)
-          # Everything reaches a package except these paths.
-          changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
+          # Everything reaches a package except these paths, and a change of the ANcpLuaNetSdkVersion line
+          # alone: the SDK comes in as a GlobalPackageReference for the rule set and ships in no package. If
+          # its bump published, SDK -> Roslyn.Utilities -> Analyzers -> SDK would release in a loop (seen
+          # 2026-12-10: 5.2.6 shipped only SDK 5.1.1). The bump rides along with the next shipped change.
+          changed=$(git diff --name-only -I '<ANcpLuaNetSdkVersion>' "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
             ':!tests' ':!.github' ':!.claude' ':!.config' ':!renovate.json' ':!coverage.runsettings' ':!CHANGELOG.md' \
             ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
           if [ -z "$changed" ]; then
