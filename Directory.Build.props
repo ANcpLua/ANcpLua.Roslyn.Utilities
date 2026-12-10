@@ -18,19 +18,15 @@
         <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
-        <EnableNETAnalyzers Condition="'$(EnableNETAnalyzers)' == ''">true</EnableNETAnalyzers>
-        <!-- The SDK major, not latest-all: the rule set changes only when global.json moves to a new major. -->
-        <AnalysisLevel Condition="'$(AnalysisLevel)' == ''">11.0-all</AnalysisLevel>
 
+        <!-- Which analyzers run and what they report is the shared rule set's: the ANcpLua.NET.Sdk package in
+             Directory.Packages.props sets EnableNETAnalyzers, EnforceCodeStyleInBuild, AnalysisLevel and AnalysisMode
+             after this file is read. Only whether a warning fails the build is decided here. -->
         <!-- GitHub Actions only sets CI=true; without this mapping the warnings-as-errors gate below never fires in CI. -->
         <ContinuousIntegrationBuild Condition="'$(ContinuousIntegrationBuild)' == '' AND '$(CI)' == 'true'">true</ContinuousIntegrationBuild>
 
         <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == '' AND '$(ContinuousIntegrationBuild)' == 'true'">true</MSBuildTreatWarningsAsErrors>
         <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == '' AND '$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
-        <EnforceCodeStyleInBuild Condition="'$(EnforceCodeStyleInBuild)' == ''">true</EnforceCodeStyleInBuild>
-
-        <NoWarn>$(NoWarn);NU1604</NoWarn>
-        <NoWarn Condition="'$(TargetFramework)' == 'netstandard2.0'">$(NoWarn);NU1701</NoWarn>
 
         <!-- Package metadata -->
         <Authors>Alexander Nachtmann</Authors>
@@ -38,16 +34,6 @@
         <RepositoryUrl>https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities</RepositoryUrl>
         <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
     </PropertyGroup>
-
-    <!-- Pull in the canonical ANcpLua.NET.Sdk analyzer/style conventions without importing the SDK package -->
-    <PropertyGroup>
-        <EnableEditorConfigDogfooding Condition="'$(EnableEditorConfigDogfooding)' == ''">true</EnableEditorConfigDogfooding>
-    </PropertyGroup>
-
-    <ItemGroup Condition="'$(EnableEditorConfigDogfooding)' == 'true'">
-        <EditorConfigFiles Include="$(MSBuildThisFileDirectory)../ANcpLua.NET.Sdk/src/Config/*.editorconfig"
-                           Exclude="$(MSBuildThisFileDirectory)../ANcpLua.NET.Sdk/src/Config/ANcpLua.NET.Sdk*.editorconfig" />
-    </ItemGroup>
 
     <!-- CI-specific settings -->
     <PropertyGroup Condition="'$(CI)' == 'true'">

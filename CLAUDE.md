@@ -100,8 +100,9 @@ keep the test green rather than trusting the prose.
 
 ## Conventions
 
-Imported from `ANcpLua.NET.Sdk`. Repo-specific points that are deliberate (not
-oversights — earlier review flagged them and they resolved to these choices):
+The analyzer and code-style rules come from the shared rule set (see "Warnings"). Repo-specific
+points that are deliberate (not oversights — earlier review flagged them and they resolved to
+these choices):
 
 - Generator projects set `ImplicitUsings=disable` and pin analyzer/CodeAnalysis
   `PackageReference`s and the utilities `ProjectReference` with `PrivateAssets="all"`
@@ -120,11 +121,39 @@ The `.Sources` package keeps compiling against Microsoft.CodeAnalysis 4.14 (guar
 ```bash
 dotnet build -c Release
 dotnet test  -c Release   # xUnit v3 + Microsoft Testing Platform
+dotnet tool restore && dotnet tool run ref warnings --gate -c Release   # see "Warnings"
 ```
 
 Tests live under `tests/` across per-generator suites and the `Testing.Tests`
 utility suite; the projects are the source of truth for what is covered. A public-API
 change updates the analyzer-managed shipped/unshipped baselines in the same commit.
+
+## Warnings
+
+What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule
+set. `Directory.Packages.props` references the package `ANcpLua.NET.Sdk` (its version is in
+`Version.props`); referenced as a package it brings its rule files and four analysis properties
+(`EnableNETAnalyzers`, `EnforceCodeStyleInBuild`, `AnalysisLevel` `latest`, `AnalysisMode` `None`)
+and nothing else of the SDK. The set's spec is `docs/specs/shared-rule-set.md` in
+`ANcpLua/ANcpLua.NET.Sdk`. Before 2026-12-10 the rule files came from a sibling checkout of that
+repository, which CI did not have, so a laptop and CI built under different rules.
+
+- `dotnet tool run ref warnings --gate -c Release` is the third gate command above and the
+  `warnings` job of `nuget-publish.yml`, which `publish` needs. It fails on each warning or error
+  of the build and of Rider's inspections. `.config/dotnet-tools.json` pins both tools: `ref`
+  (RefTrace) and `jb`, which `ref` runs for Rider's part. Without `--gate` the command lists each
+  finding with its engine and a link to the rule, and `--files <file>...` limits the list to the
+  files you changed.
+- Fix a finding by a text edit where it is reported, then run again: the set holds only rules whose
+  fix is such an edit, and the second run shows whether the fix brought a new finding.
+- A rule that is wrong for this repository is switched once, in the root `.editorconfig` under
+  `[*.cs]` with the reason in a comment above the key, so the decision stands in one place. On
+  2026-12-10 there is no such deviation, and no project file has a `NoWarn`: the lists that 13
+  project files and `Directory.Build.props` had until then named rules the set turns off, rules
+  that reported nothing, and two real findings that were fixed instead (four unresolved `cref`s,
+  and `IsTrimmable` on a netstandard2.0 project, which the SDK ignores with NETSDK1212).
+- CI builds treat warnings as errors (`Directory.Build.props`, when `CI` is `true`), so a compiler
+  or analyzer warning also fails the `build` job on Linux and Windows.
 
 ## Publishing
 

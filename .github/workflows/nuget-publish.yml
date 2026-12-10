@@ -85,6 +85,25 @@ jobs:
           path: artifacts/*.nupkg
           if-no-files-found: error
 
+  # The shared rule set decides what a warning is (CLAUDE.md, "Warnings"). ref builds the solution and runs the
+  # pinned jb for Rider's inspections; a warning or an error from either engine fails this job, and publish
+  # needs it. It is a job of its own because ref also builds the solution in place, without -p:Version, and
+  # that must not reach the output the build job packs. One platform is enough for Rider's part; the build
+  # job fails on a compiler or analyzer warning on Linux and on Windows, since CI builds treat them as errors.
+  warnings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/Directory.Packages.props'
+      - name: Restore local tools
+        run: dotnet tool restore
+      - name: Warnings
+        run: dotnet tool run ref warnings ANcpLua.Roslyn.Utilities.slnx --gate -c Release
+
   # Publish on push to main or a workflow_dispatch of main.
   # The `Must Publish Packages` gate diffs against the latest tag. It counts changes under
   # `src/**`, `tests/**`, and the root `README.md` — the root README ships as
@@ -99,7 +118,7 @@ jobs:
   #      pointing at this repo + workflow file (`nuget-publish.yml`) + environment (`nuget`).
   #   3. No NUGET_API_KEY secret required — OIDC handles auth.
   publish:
-    needs: [version, build]
+    needs: [version, build, warnings]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: nuget

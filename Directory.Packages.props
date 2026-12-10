@@ -11,6 +11,13 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+  <ItemGroup Label="Rule set">
+    <!-- What the compiler, the .NET analyzers and Rider report as a warning, for every project. Referenced as a
+         package, ANcpLua.NET.Sdk brings its rule files and four analysis properties and nothing else
+         (docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk). A GlobalPackageReference has
+         PrivateAssets="all", so no shipped package depends on it. -->
+    <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="$(ANcpLuaNetSdkVersion)" />
+  </ItemGroup>
   <ItemGroup Label="Web testing integrations">
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(AspNetCoreVersion)" />
   </ItemGroup>

@@ -10,7 +10,6 @@
              as well as in CI, if the polyfill leaks back as `internal class TimeProvider`. -->
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <WarningsAsErrors>$(WarningsAsErrors);CS0419</WarningsAsErrors>
-        <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

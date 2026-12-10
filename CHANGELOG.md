@@ -6,6 +6,7 @@ No API changed, and no behaviour that a consumer can reach.
 
 - `.Testing`: the XML documentation names types that exist. `CodeFixTestWithEditorConfig.VerifyAsync` documents `InvalidOperationException`, which the default verifier of Microsoft.CodeAnalysis.Testing throws; it named a `DiagnosticMismatchException` that the library does not have. `Compile` and `CompileResult` link to the `.Testing.Xunit` package for `CompileResultAssertions`, which moved there in 3.0.0.
 - `.Testing.Aot`: the project no longer sets `IsTrimmable`. On netstandard2.0 the SDK ignores the property and warns (NETSDK1212), so the assembly is byte for byte the same.
+- Repository: the shared rule set of ANcpLua.NET.Sdk 5.0.0 decides what is a warning, in every build configuration and in CI. It comes in as a `GlobalPackageReference`, so no shipped package depends on it. The gate and CI run `ref warnings --gate`, and no project file has a `NoWarn`.
 
 ## 5.1.0
 

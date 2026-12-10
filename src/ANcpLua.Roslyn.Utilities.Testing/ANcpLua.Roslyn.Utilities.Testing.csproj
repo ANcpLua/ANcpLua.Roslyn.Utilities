@@ -7,7 +7,6 @@
         <Description>Framework-independent testing utilities for Roslyn analyzers, code fixes, incremental generators, and compilation results.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageTags>roslyn;analyzer;codefix;source-generator;testing;incremental-generator;unit-test;caching;assertions</PackageTags>
-        <NoWarn>$(NoWarn);NU1903;RS1036;RS1038;RS1041;CA1019;NU5104;CA1859;RS0030;CA1307;IDE1006;CA1002;CA1000;CS1591</NoWarn>
 
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
