@@ -63,7 +63,7 @@ jobs:
           name: packages
           path: artifacts/*.nupkg
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # The shared rule set decides what a warning is (CLAUDE.md, "Warnings"): ref builds the solution and runs
   # the pinned jb, and fails on a warning or an error of either engine. It is a job of its own because ref
@@ -98,21 +98,29 @@ jobs:
         id: decide
         run: |
           tag="v$VERSION"
+          stable() { git tag --list 'v*' "$@" | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1; }
           if owner=$(git rev-list -n 1 "$tag" 2>/dev/null); then
             if [ "$owner" != "$GITHUB_SHA" ]; then
               echo "::error::$tag already belongs to $owner. Raise VERSION above the highest release and push."
               exit 1
             fi
-            echo "::notice::$tag is this commit: publishing again, nuget.org keeps what it already has."
+            # A re-run: the tag is on this commit.
+            echo "::notice::$tag exists for this commit: pushing again, nuget.org keeps what it already has."
             echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          highest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          highest=$(stable)
+          if [ -n "$highest" ] && git merge-base --is-ancestor HEAD "$highest"; then
+            echo "::notice::Nothing to publish: $highest already contains this commit."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -n "$highest" ] && [ "$(printf '%s\n' "${highest#v}" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
             echo "::error::$VERSION is below the highest release $highest. Raise VERSION above it and push."
             exit 1
           fi
-          last=$(git tag --list 'v*' --merged HEAD --sort=-v:refname | head -n 1)
+          last=$(stable --merged HEAD)
           # Everything reaches a package except these paths.
           changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
             ':!tests' ':!.github' ':!.claude' ':!.config' ':!renovate.json' ':!coverage.runsettings' ':!CHANGELOG.md' \
