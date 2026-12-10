@@ -29,7 +29,7 @@ bumped by hand for each release.
 
 - [ANcpLua.NET.Sdk](https://github.com/ANcpLua/ANcpLua.NET.Sdk): shared SDK/version truth for the ANcpLua repos.
 - [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers): analyzer consumer of the source-only utilities.
-- [ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents): successor location for agent workflow/test helpers; do not describe this repo as the MAF runtime home.
+- [ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents): agent workflow and test helpers, archived on 2026-12-10 (its packages stay on NuGet); do not describe this repo as the MAF runtime home.
 
 ## Purpose
 
@@ -166,3 +166,8 @@ whose notes come from the commits. A push needs no tag and no wait for a running
 fails with the fix in its message when `VERSION` is below the highest release or the version's tag
 belongs to another commit. A new package ID needs its own NuGet trusted-publisher policy. A manual
 `dotnet nuget push` would skip the gate and the tag, so packages leave through the workflow only.
+To see what a push shipped, read the run's notice ("Published X.Y.Z from …" or "Nothing to
+publish"; `gh run list --commit <sha> --workflow nuget-publish.yml`), or `git tag --contains <sha>`
+for the first release that carries the commit. nuget.org's flat-container index lists a new version
+some minutes after the push (ANcpLua.NET.Sdk 5.1.1 was not listed ten minutes after, 2026-12-10). A
+cancelled run on `main` is one that a newer push replaced, not a failure.
