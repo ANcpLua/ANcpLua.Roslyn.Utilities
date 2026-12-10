@@ -76,7 +76,7 @@ public sealed class DeltaTests
 
         var delta = Delta.Compute(previous, current);
 
-        delta.Added.AsImmutableArray().Should().Equal(new Sym("C"));
-        delta.Removed.AsImmutableArray().Should().Equal(new Sym("A"));
+        delta.Added.AsImmutableArray().Select(static sym => sym.Name).Should().Equal("C");
+        delta.Removed.AsImmutableArray().Select(static sym => sym.Name).Should().Equal("A");
     }
 }

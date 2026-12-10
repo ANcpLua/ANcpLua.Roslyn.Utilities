@@ -218,7 +218,7 @@ internal static class AssertionHelpers
     ///         <item>
     ///             <description>
     ///                 Includes the step's caching breakdown via
-    ///                 <see cref="GeneratorStepAnalysisExtensions.FormatBreakdown" />.
+    ///                 <see cref="GeneratorStepAnalysis.FormatBreakdown" />.
     ///             </description>
     ///         </item>
     ///         <item>

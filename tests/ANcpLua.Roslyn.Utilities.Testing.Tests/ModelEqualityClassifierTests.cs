@@ -42,7 +42,7 @@ public sealed class ModelEqualityClassifierTests
         public override int GetHashCode() => 0;
     }
 
-    private sealed record RecordModel(int Value);
+    private sealed record RecordModel;
 
     // IEquatable<SomethingElse> does not help Roslyn cache this type — so it must classify on its
     // object.Equals override, not on the foreign IEquatable.

@@ -54,7 +54,9 @@ namespace ANcpLua.Roslyn.Utilities.Testing;
 /// </code>
 /// </example>
 /// <seealso cref="CompileResult" />
-/// <seealso cref="CompileResultAssertions" />
+/// <seealso href="https://www.nuget.org/packages/ANcpLua.Roslyn.Utilities.Testing.Xunit">
+///     CompileResultAssertions, in the ANcpLua.Roslyn.Utilities.Testing.Xunit package
+/// </seealso>
 public sealed class Compile
 {
     private readonly HashSet<MetadataReference> _references = [];
@@ -316,7 +318,9 @@ public sealed class Compile
 /// </code>
 /// </example>
 /// <seealso cref="Compile" />
-/// <seealso cref="CompileResultAssertions" />
+/// <seealso href="https://www.nuget.org/packages/ANcpLua.Roslyn.Utilities.Testing.Xunit">
+///     CompileResultAssertions, in the ANcpLua.Roslyn.Utilities.Testing.Xunit package
+/// </seealso>
 public sealed class CompileResult
 {
     internal CompileResult(EmitResult emitResult, Assembly? assembly, CSharpCompilation compilation)

@@ -199,7 +199,7 @@ internal static class ReportFormatter
         if (!report.ProducedOutput && issueNumber is 0) sb.AppendLine("No meaningful output produced.");
 
         sb.AppendLine("─── Pipeline Overview ───");
-        foreach (var step in report.ObservableSteps.OrderBy(static x => x.StepName))
+        foreach (var step in report.ObservableSteps.OrderBy(static x => x.StepName, StringComparer.Ordinal))
             sb.AppendLine(StepFormatter.FormatStepLine(step, requiredSteps));
 
         sb.AppendLine("\n--- JSON ---");

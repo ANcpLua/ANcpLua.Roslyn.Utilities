@@ -131,7 +131,7 @@ public abstract class CodeFixTestWithEditorConfig<TAnalyzer, TCodeFix>
     ///     If <see langword="false" />, uses .NET Standard 2.0 reference assemblies.
     /// </param>
     /// <returns>A task that completes when the verification is finished.</returns>
-    /// <exception cref="Microsoft.CodeAnalysis.Testing.DiagnosticMismatchException">
+    /// <exception cref="InvalidOperationException">
     ///     Thrown when the expected diagnostics do not match the actual diagnostics.
     /// </exception>
     /// <example>

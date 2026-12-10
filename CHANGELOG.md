@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.1
+
+No API changed, and no behaviour that a consumer can reach.
+
+- `.Testing`: the XML documentation names types that exist. `CodeFixTestWithEditorConfig.VerifyAsync` documents `InvalidOperationException`, which the default verifier of Microsoft.CodeAnalysis.Testing throws; it named a `DiagnosticMismatchException` that the library does not have. `Compile` and `CompileResult` link to the `.Testing.Xunit` package for `CompileResultAssertions`, which moved there in 3.0.0.
+- `.Testing.Aot`: the project no longer sets `IsTrimmable`. On netstandard2.0 the SDK ignores the property and warns (NETSDK1212), so the assembly is byte for byte the same.
+
+## 5.1.0
+
+- Dependencies: System.Security.Cryptography.Pkcs, System.Threading.Channels and Microsoft.AspNetCore.Mvc.Testing 11.0.1.
+- Repository: .NET SDK 11.0.101.
+
 ## 5.0.1
 
 - CI: actions/setup-dotnet digest 0f4a354.

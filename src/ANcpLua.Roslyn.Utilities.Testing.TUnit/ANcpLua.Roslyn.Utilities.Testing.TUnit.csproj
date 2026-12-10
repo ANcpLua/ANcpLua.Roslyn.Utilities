@@ -5,7 +5,7 @@
         <Description>Opt-in TUnit integrations for ANcpLua Roslyn testing utilities.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <NoWarn>$(NoWarn);CS1591;RS1036;RS1038;RS1041;CA1019;NU5104;CA1859;RS0030;CA1307;IDE1006;CA1002;CA1000;CS1574</NoWarn>
+        <NoWarn>$(NoWarn);CS1591;RS1036;RS1038;RS1041;CA1019;NU5104;CA1859;RS0030;CA1307;IDE1006;CA1002;CA1000</NoWarn>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="TUnit.Core" />
