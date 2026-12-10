@@ -2,7 +2,7 @@ name: Dispatch publish after auto-merge
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [publish]
     types: [completed]
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
 
               push_runs="$(gh run list \
                 --repo "$REPO" \
-                --workflow CI \
+                --workflow nuget-publish.yml \
                 --branch main \
                 --commit "$merge_sha" \
                 --limit 10 \
