@@ -5,6 +5,7 @@
          Used by: every project, through the GlobalPackageReference in Directory.Packages.props
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Rule set">
+        <!-- renovate: datasource=nuget depName=ANcpLua.NET.Sdk -->
         <ANcpLuaNetSdkVersion>5.0.0</ANcpLuaNetSdkVersion>
     </PropertyGroup>
 
