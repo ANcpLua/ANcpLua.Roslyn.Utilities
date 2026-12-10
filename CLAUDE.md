@@ -2,18 +2,17 @@
 
 This is the repository's single policy + navigation file for AI agents and
 contributors. Keep findings in issues,
-PRs, and tests, not in this document. Downstream chain: this repo → `ANcpLua.NET.Sdk` (GitHub-only) →
-`ANcpLua.Agents` → qyl agent runtime, so a broken restore or a signature change
-here propagates the whole way down.
+PRs, and tests, not in this document. Downstream: `ANcpLua.Analyzers` bundles this repo's assembly and
+other ANcpLua repositories reference its packages, so a broken restore or a signature change here
+reaches them.
 
 ## Release versions
 
-`Version.props` owns the explicit stable `ReleaseVersion` on `main`. Bump it for each
-release; `scripts/release_version.py` rejects stale versions and tags belonging to a
-different commit before publication. Builds read the same source version without authorizing a release,
-so a documentation-only change can still run checks without publishing. A rerun of the same tagged commit is supported. There is no implicit
-patch increment or version override. `main` is the only release line; CI no longer
-publishes `release/**` branches.
+`VERSION` holds MAJOR.MINOR. CI adds the number of commits since `VERSION` last changed as the patch,
+so each commit on `main` has one version: `echo "$(cat VERSION).$(git rev-list --count "$(git log -1
+--format=%H -- VERSION)..HEAD")"`. Raise `VERSION` for a new minor or major; the same push ships it. A
+local build is `VERSION.0-local`. Since 2026-12-10; before that an explicit `ReleaseVersion` had to be
+bumped by hand for each release.
 
 ## Project index
 
@@ -45,13 +44,13 @@ across the ANcpLua framework. Two families ship from `src/`:
   / `.Testing.Aot` harnesses.
 
 The authoritative package set is the packable projects under `src/`; do not hardcode
-a package count or a version in prose — `Version.props` owns the version line and git
-tags (`v*`) own what is published. State the source of truth, not a snapshot.
+a package count or a version in prose — `VERSION` owns the version line and the `v*` tags mark what was
+published. State the source of truth, not a snapshot.
 
 ## Framework conventions
 
 Branch protection, auto-merge, CodeRabbit posture, release flow, dependency graph,
-and the cross-repo bootstrap rules for the four ANcpLua framework repos live in one
+and the cross-repo bootstrap rules for the three ANcpLua framework repos live in one
 place at
 [ANcpLua/renovate-config](https://github.com/ANcpLua/renovate-config#ancplua-framework-conventions--renovate-config).
 This file documents only what is specific to this repo.
@@ -157,11 +156,13 @@ repository, which CI did not have, so a laptop and CI built under different rule
 
 ## Publishing
 
-Publication is GitHub Actions OIDC trusted publishing (`nuget-publish.yml`) on pushes
-to `main` or a manual run. It validates `ReleaseVersion`, builds and tests on Linux and
-Windows, and publishes only when the diff since the tag touches a shipped surface.
-It then creates the matching tag and GitHub release. A new package ID needs its own
-NuGet trusted-publisher policy. Keep release work local until the consuming release
-wave is ready, since a shipped-surface main push can publish. Never print credentials
-or bypass a failed native gate with a manual package push. A failed release corrected
-before publication keeps its intended version; an already published version must be bumped.
+Publication is GitHub Actions OIDC trusted publishing (`nuget-publish.yml`, environment
+`nuget`) on pushes to `main` or a manual run. It builds and tests on Linux and Windows, runs the
+warnings gate, and publishes when the diff since the last release touches anything outside
+`tests/`, `.github/`, `.claude/`, `.config/`, `CHANGELOG.md`, `coverage.runsettings`,
+`renovate.json` and the agent instruction files; a push that changes nothing shipped ends with the
+notice "Nothing to publish". It then tags the built commit `vX.Y.Z` and creates a GitHub release
+whose notes come from the commits. A push needs no tag and no wait for a running publish. The run
+fails with the fix in its message when `VERSION` is below the highest release or the version's tag
+belongs to another commit. A new package ID needs its own NuGet trusted-publisher policy. A manual
+`dotnet nuget push` would skip the gate and the tag, so packages leave through the workflow only.

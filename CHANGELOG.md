@@ -1,5 +1,8 @@
 # Changelog
 
+Not kept after 5.1.1 (2026-12-10): every push to `main` that changes a package publishes it, and
+its GitHub release lists the commits.
+
 ## 5.1.1
 
 No API changed, and no behaviour that a consumer can reach.

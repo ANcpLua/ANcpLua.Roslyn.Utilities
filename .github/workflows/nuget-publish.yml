@@ -1,47 +1,43 @@
-name: CI
+name: publish
 
-# main is the release line: every publication is the stable vX.Y.Z that Version.props names.
+# A push to main is built and tested on Linux and Windows, checked for warnings, and published when the
+# diff since the last release reaches a package. VERSION holds MAJOR.MINOR; the patch is the number of
+# commits since VERSION last changed, so each commit has one version and a re-run publishes that same
+# version. A pull request runs everything except publish. The file keeps its name: nuget.org's trusted
+# publishing policy names it, together with the environment `nuget`.
+
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
-# Coalesce in-flight runs on the same ref so two main pushes don't race to publish the same version.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  group: publish-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# Default to read-only. Jobs that need more (publish) opt in explicitly.
 permissions:
   contents: read
 
 env:
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
   DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
   CI: true
 
 jobs:
-  # Builds read the explicit ReleaseVersion; publish validates it against the tags.
-  # Re-running the exact tagged commit is supported.
   version:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.ver.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - id: ver
-        run: |
-          python3 -m unittest discover -s scripts -p 'test_release_version.py'
-          echo "version=$(python3 scripts/release_version.py --read-for-build)" >> "$GITHUB_OUTPUT"
+      - id: version
+        run: echo "version=$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")" >> "$GITHUB_OUTPUT"
 
-  # Build on both Linux and Windows to catch path-case and platform-specific build issues
-  # early. Pack/upload only from Linux to avoid duplicate artifacts (output is netstandard2.0,
-  # platform-invariant, so a single nupkg set is correct).
+  # Linux and Windows catch path-case and platform differences. The packages are packed once, on Linux,
+  # from the build output and before the tests run, so nothing a test builds reaches a package.
   build:
     needs: version
     strategy:
@@ -56,40 +52,22 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/Directory.Packages.props'
-      - name: Restore
-        run: dotnet restore ANcpLua.Roslyn.Utilities.slnx
-      - name: Build
-        run: dotnet build ANcpLua.Roslyn.Utilities.slnx -c Release --no-restore -p:Version=${{ needs.version.outputs.version }}
-
-      # Stable packages — packed once on Linux only, straight from the build output and before the
-      # tests run, so nothing a test builds can end up in a package.
-      - name: Pack (stable)
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          dotnet pack ANcpLua.Roslyn.Utilities.slnx -c Release -o artifacts -p:Version=${{ needs.version.outputs.version }} --no-build
-
-      # Run the suites against the just-built output. publish `needs: build`, so a runtime
-      # regression here fails the job and a broken package can never reach nuget.org — the
-      # build alone only proves the tests compile, not that they pass.
-      - name: Test
-        run: dotnet test ANcpLua.Roslyn.Utilities.slnx -c Release --no-build
-
-      # AgentTesting + Testing.Workflows moved to https://github.com/ANcpLua/ANcpLua.Agents
-      # (2026-04-19) and publish from that repo's own workflow.
-
-      - name: Upload artifacts
-        if: matrix.os == 'ubuntu-latest'
+      - run: dotnet restore ANcpLua.Roslyn.Utilities.slnx
+      - run: dotnet build ANcpLua.Roslyn.Utilities.slnx -c Release --no-restore -p:Version=${{ needs.version.outputs.version }}
+      - if: matrix.os == 'ubuntu-latest'
+        run: dotnet pack ANcpLua.Roslyn.Utilities.slnx -c Release -o artifacts -p:Version=${{ needs.version.outputs.version }} --no-build
+      - run: dotnet test ANcpLua.Roslyn.Utilities.slnx -c Release --no-build
+      - if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: packages
           path: artifacts/*.nupkg
           if-no-files-found: error
+          retention-days: 1
 
-  # The shared rule set decides what a warning is (CLAUDE.md, "Warnings"). ref builds the solution and runs the
-  # pinned jb for Rider's inspections; a warning or an error from either engine fails this job, and publish
-  # needs it. It is a job of its own because ref also builds the solution in place, without -p:Version, and
-  # that must not reach the output the build job packs. One platform is enough for Rider's part; the build
-  # job fails on a compiler or analyzer warning on Linux and on Windows, since CI builds treat them as errors.
+  # The shared rule set decides what a warning is (CLAUDE.md, "Warnings"): ref builds the solution and runs
+  # the pinned jb, and fails on a warning or an error of either engine. It is a job of its own because ref
+  # builds in place without -p:Version, which must not reach the output the build job packs.
   warnings:
     runs-on: ubuntu-latest
     steps:
@@ -99,102 +77,80 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/Directory.Packages.props'
-      - name: Restore local tools
-        run: dotnet tool restore
-      - name: Warnings
-        run: dotnet tool run ref warnings ANcpLua.Roslyn.Utilities.slnx --gate -c Release
+      - run: dotnet tool restore
+      - run: dotnet tool run ref warnings ANcpLua.Roslyn.Utilities.slnx --gate -c Release
 
-  # Publish on push to main or a workflow_dispatch of main.
-  # The `Must Publish Packages` gate diffs against the latest tag. It counts changes under
-  # `src/**`, `tests/**`, and the root `README.md` — the root README ships as
-  # `PackageReadmeFile` in every shipped pack, so a README change is a real consumer-facing
-  # surface change worth republishing. PRs that touch only repo-internal files (CI workflows,
-  # `.editorconfig`, sub-`CLAUDE.md` files, etc.) still skip publish.
-  # The `nuget` environment houses the trusted publishing config.
-  #
-  # Trusted publishing setup (one-time, per package):
-  #   1. Visit https://www.nuget.org/account/trustedpublishing
-  #   2. For each ANcpLua.Roslyn.Utilities.* package owned by ANcpLua, add a GitHub policy
-  #      pointing at this repo + workflow file (`nuget-publish.yml`) + environment (`nuget`).
-  #   3. No NUGET_API_KEY secret required — OIDC handles auth.
   publish:
     needs: [version, build, warnings]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: nuget
     permissions:
-      contents: write   # for gh release create
-      id-token: write   # for trusted publishing OIDC token
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-
-      - name: Must Publish Packages
-        id: has_changes
+      - name: Anything to publish
+        id: decide
         run: |
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          if [ -z "$LATEST_TAG" ]; then
-            echo "No previous tag — first publish, proceeding"
-            echo "has_changes=true" >> "$GITHUB_OUTPUT"
-          else
-            # Version.props / Directory.Packages.props drive the shipped nuspecs' dependency
-            # versions — a dep bump with no src/ change must still publish.
-            CHANGES=$(git diff --name-only "$LATEST_TAG" HEAD -- 'src/**' 'tests/**' 'README.md' 'Version.props' 'Directory.Packages.props' ':!**/CLAUDE.md' || true)
-            if [ -n "$CHANGES" ]; then
-              echo "Changes since $LATEST_TAG:"
-              echo "$CHANGES"
-              echo "has_changes=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "No publishable changes (src/, tests/, README.md, Version.props, Directory.Packages.props) since $LATEST_TAG — skipping publish"
-              echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          tag="v$VERSION"
+          if owner=$(git rev-list -n 1 "$tag" 2>/dev/null); then
+            if [ "$owner" != "$GITHUB_SHA" ]; then
+              echo "::error::$tag already belongs to $owner. Raise VERSION above the highest release and push."
+              exit 1
             fi
+            echo "::notice::$tag is this commit: publishing again, nuget.org keeps what it already has."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-
-      - name: Validate stable publication version
-        if: steps.has_changes.outputs.has_changes == 'true'
-        run: python3 scripts/release_version.py
-
+          highest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -n "$highest" ] && [ "$(printf '%s\n' "${highest#v}" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "::error::$VERSION is below the highest release $highest. Raise VERSION above it and push."
+            exit 1
+          fi
+          last=$(git tag --list 'v*' --merged HEAD --sort=-v:refname | head -n 1)
+          # Everything reaches a package except these paths.
+          changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
+            ':!tests' ':!.github' ':!.claude' ':!.config' ':!renovate.json' ':!coverage.runsettings' ':!CHANGELOG.md' \
+            ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
+          if [ -z "$changed" ]; then
+            echo "::notice::Nothing to publish: no change since $last reaches a package."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changed since ${last:-the first commit}:"
+            echo "$changed"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        if: steps.has_changes.outputs.has_changes == 'true'
+        if: steps.decide.outputs.publish == 'true'
         with:
           name: packages
-          path: artifacts/
-
+          path: artifacts
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-        if: steps.has_changes.outputs.has_changes == 'true'
+        if: steps.decide.outputs.publish == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: '**/Directory.Packages.props'
-
-      - name: Authenticate to NuGet (trusted publishing)
-        if: steps.has_changes.outputs.has_changes == 'true'
-        id: nuget-login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        if: steps.decide.outputs.publish == 'true'
+        id: login
         with:
           user: ANcpLua
-
-      - name: Push to NuGet
-        if: steps.has_changes.outputs.has_changes == 'true'
+      - name: Push to nuget.org
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          for pkg in artifacts/*.nupkg; do
-            dotnet nuget push "$pkg" \
-              --source https://api.nuget.org/v3/index.json \
-              --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
-              --skip-duplicate
+          for package in artifacts/*.nupkg; do
+            dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
           done
-
-      - name: Create GitHub release
-        if: steps.has_changes.outputs.has_changes == 'true'
+      - name: Tag and release this commit
+        if: steps.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          TAG="v${VERSION}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists, skipping"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes --title "$TAG"
-          fi
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
+          echo "::notice::Published $VERSION from $GITHUB_SHA."

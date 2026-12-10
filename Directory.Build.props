@@ -7,8 +7,8 @@
         <BaseOutputPath>$(ArtifactsPath)bin/$(MSBuildProjectName)/</BaseOutputPath>
         <BaseIntermediateOutputPath>$(ArtifactsPath)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
 
-        <!-- Versioning: allow CI or callers to pass VersionPrefix/VersionSuffix via -p:VersionPrefix=1.2.3 -p:VersionSuffix=ci.123 -->
-        <VersionPrefix Condition="'$(VersionPrefix)' == ''">$(ReleaseVersion)</VersionPrefix>
+        <!-- Versioning: CI passes -p:Version (VERSION plus the commit count, nuget-publish.yml); a local build is VERSION.0-local -->
+        <VersionPrefix Condition="'$(VersionPrefix)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim()).0</VersionPrefix>
         <VersionSuffix Condition="'$(VersionSuffix)' == ''">local</VersionSuffix>
         <Version Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</Version>
         <Version Condition="'$(VersionSuffix)' == ''">$(VersionPrefix)</Version>

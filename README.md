@@ -208,7 +208,7 @@ This repo also ships **`ANcpLua.Analyzers.AotReflection`** — an incremental so
 
 - **[ANcpLua.NET.Sdk](https://github.com/ANcpLua/ANcpLua.NET.Sdk)** — opinionated .NET SDK wrapper built on the same conventions
 - **[ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers)** — the author's analyzer catalogue, built on these utilities
-- **[ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents)** — agent test doubles, MAF conformance, workflow fixtures
+- **[ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents)** — agent test doubles, MAF conformance, workflow fixtures (archived 2026-12-10; its packages stay on NuGet)
 
 ## License
 

@@ -1,7 +1,4 @@
 <Project>
-    <PropertyGroup Label="Release">
-        <ReleaseVersion>5.1.1</ReleaseVersion>
-    </PropertyGroup>
 
     <!-- ═══════════════════════════════════════════════════════════════════════
          SHARED RULE SET
