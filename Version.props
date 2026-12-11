@@ -6,7 +6,7 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Rule set">
         <!-- renovate: datasource=nuget depName=ANcpLua.NET.Sdk -->
-        <ANcpLuaNetSdkVersion>5.1.1</ANcpLuaNetSdkVersion>
+        <ANcpLuaNetSdkVersion>5.1.19</ANcpLuaNetSdkVersion>
     </PropertyGroup>
 
     <PropertyGroup Label="Roslyn">
