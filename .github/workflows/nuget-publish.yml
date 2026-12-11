@@ -128,7 +128,7 @@ jobs:
           # its bump published, SDK -> Roslyn.Utilities -> Analyzers -> SDK would release in a loop (seen
           # 2026-12-10: 5.2.6 shipped only SDK 5.1.1). The bump rides along with the next shipped change.
           changed=$(git diff --name-only -I '<ANcpLuaNetSdkVersion>' "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
-            ':!tests' ':!.github' ':!.claude' ':!.config' ':!renovate.json' ':!coverage.runsettings' ':!CHANGELOG.md' \
+            ':!tests' ':!.github' ':!.claude' ':!.config' ':!renovate.json' ':!coverage.runsettings' ':!CHANGELOG.md' ':!nuget.config' \
             ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
           if [ -z "$changed" ]; then
             echo "::notice::Nothing to publish: no change since $last reaches a package."

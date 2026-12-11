@@ -160,7 +160,7 @@ Publication is GitHub Actions OIDC trusted publishing (`nuget-publish.yml`, envi
 `nuget`) on pushes to `main` or a manual run. It builds and tests on Linux and Windows, runs the
 warnings gate, and publishes when the diff since the last release touches anything outside
 `tests/`, `.github/`, `.claude/`, `.config/`, `CHANGELOG.md`, `coverage.runsettings`,
-`renovate.json` and the agent instruction files; a push that changes nothing shipped ends with the
+`renovate.json`, `nuget.config` and the agent instruction files; a push that changes nothing shipped ends with the
 notice "Nothing to publish". A change of the `ANcpLuaNetSdkVersion` line alone ships nothing either.
 The SDK brings only the rule set (a `GlobalPackageReference`). If its bump published, SDK →
 Roslyn.Utilities → Analyzers → SDK would release in a loop, as seen on 2026-12-10, so the bump rides
