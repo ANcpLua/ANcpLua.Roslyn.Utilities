@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>ANcpLua.Roslyn.Utilities.CrefRegression.Tests</RootNamespace>
         <IsPackable>false</IsPackable>
         <!-- The whole point of this project: prove that net11.0 consumers can write

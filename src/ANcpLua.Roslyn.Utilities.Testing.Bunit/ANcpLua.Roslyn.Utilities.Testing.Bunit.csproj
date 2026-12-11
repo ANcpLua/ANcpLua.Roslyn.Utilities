@@ -4,7 +4,6 @@
         <RootNamespace>ANcpLua.Roslyn.Utilities.Testing</RootNamespace>
         <Description>Opt-in Bunit integrations for ANcpLua Roslyn testing utilities.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="bunit" />

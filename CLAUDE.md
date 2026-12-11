@@ -130,10 +130,13 @@ change updates the analyzer-managed shipped/unshipped baselines in the same comm
 ## Warnings
 
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule
-set. `Directory.Packages.props` references the package `ANcpLua.NET.Sdk` (its version is in
-`Version.props`); referenced as a package it brings its rule files and four analysis properties
-(`EnableNETAnalyzers`, `EnforceCodeStyleInBuild`, `AnalysisLevel` `latest`, `AnalysisMode` `None`)
-and nothing else of the SDK. The set's spec is `docs/specs/shared-rule-set.md` in
+set. The root `Directory.Build.props` names `ANcpLua.NET.Sdk` as an MSBuild SDK
+(`<Sdk Name="ANcpLua.NET.Sdk" />`) and `global.json` pins its version under `msbuild-sdks`. Since
+6.0 (2026-12-11) it brings the rule files, four analysis properties (`EnableNETAnalyzers`,
+`EnforceCodeStyleInBuild`, `AnalysisLevel` `latest`, `AnalysisMode` `None`), build and restore
+defaults, `LangVersion`, `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile` and warnings as
+errors in CI and Release builds, each only where a project leaves it empty; it injects no package.
+Until 6.0 it came in as a `GlobalPackageReference` that brought the rule set only. The set's spec is `docs/specs/shared-rule-set.md` in
 `ANcpLua/ANcpLua.NET.Sdk`. Before 2026-12-10 the rule files came from a sibling checkout of that
 repository, which CI did not have, so a laptop and CI built under different rules.
 
@@ -151,8 +154,9 @@ repository, which CI did not have, so a laptop and CI built under different rule
   project files and `Directory.Build.props` had until then named rules the set turns off, rules
   that reported nothing, and two real findings that were fixed instead (four unresolved `cref`s,
   and `IsTrimmable` on a netstandard2.0 project, which the SDK ignores with NETSDK1212).
-- CI builds treat warnings as errors (`Directory.Build.props`, when `CI` is `true`), so a compiler
-  or analyzer warning also fails the `build` job on Linux and Windows.
+- CI and `-c Release` builds treat warnings as errors (the SDK's default since 6.0; before it,
+  `Directory.Build.props` did so in CI only), so a compiler or analyzer warning fails the gate's
+  build on a laptop and the `build` job on Linux and Windows.
 
 ## Publishing
 
@@ -161,8 +165,8 @@ Publication is GitHub Actions OIDC trusted publishing (`nuget-publish.yml`, envi
 warnings gate, and publishes when the diff since the last release touches anything outside
 `tests/`, `.github/`, `.claude/`, `.config/`, `CHANGELOG.md`, `coverage.runsettings`,
 `renovate.json`, `nuget.config` and the agent instruction files; a push that changes nothing shipped ends with the
-notice "Nothing to publish". A change of the `ANcpLuaNetSdkVersion` line alone ships nothing either.
-The SDK brings only the rule set (a `GlobalPackageReference`). If its bump published, SDK →
+notice "Nothing to publish". A change of the `ANcpLua.NET.Sdk` line in `global.json` alone ships
+nothing either: the SDK is a build-time MSBuild SDK and no package depends on it. If its bump published, SDK →
 Roslyn.Utilities → Analyzers → SDK would release in a loop, as seen on 2026-12-10, so the bump rides
 along with the next shipped change. It then tags the built commit `vX.Y.Z` and creates a GitHub release
 whose notes come from the commits. A push needs no tag and no wait for a running publish. The run

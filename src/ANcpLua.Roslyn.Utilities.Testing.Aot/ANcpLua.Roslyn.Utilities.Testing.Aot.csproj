@@ -2,7 +2,6 @@
     <PropertyGroup>
         <TargetFramework>netstandard2.0</TargetFramework>
         <ImplicitUsings>disable</ImplicitUsings>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
         <PackageId>ANcpLua.Roslyn.Utilities.Testing.Aot</PackageId>
         <Title>ANcpLua AOT/Trim Testing Utilities</Title>

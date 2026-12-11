@@ -8,8 +8,6 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageTags>roslyn;source-generator;incremental-generator;utilities;equatable-array;code-generation</PackageTags>
 
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
-
         <AutoUnifyAssemblyReferences>true</AutoUnifyAssemblyReferences>
 
         <DefineConstants>$(DefineConstants);ANCPLUA_ROSLYN_PUBLIC</DefineConstants>

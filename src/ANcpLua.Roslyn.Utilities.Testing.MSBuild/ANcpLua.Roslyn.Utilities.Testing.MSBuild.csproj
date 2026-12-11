@@ -4,7 +4,6 @@
         <RootNamespace>ANcpLua.Roslyn.Utilities.Testing</RootNamespace>
         <Description>Framework-independent project, process, and MSBuild test helpers.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Meziantou.Framework" />

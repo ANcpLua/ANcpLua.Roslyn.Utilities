@@ -1,14 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>ANcpLua.Roslyn.Utilities.Testing</RootNamespace>
         <PackageId>ANcpLua.Roslyn.Utilities.Testing</PackageId>
         <Description>Framework-independent testing utilities for Roslyn analyzers, code fixes, incremental generators, and compilation results.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageTags>roslyn;analyzer;codefix;source-generator;testing;incremental-generator;unit-test;caching;assertions</PackageTags>
 
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 
     <ItemGroup>

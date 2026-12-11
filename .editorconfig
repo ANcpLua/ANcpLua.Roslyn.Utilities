@@ -1,6 +1,6 @@
 root = true
 
 # What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set:
-# the ANcpLua.NET.Sdk package that Directory.Packages.props references (CLAUDE.md, "Warnings").
+# ANcpLua.NET.Sdk, which Directory.Build.props names as an MSBuild SDK (CLAUDE.md, "Warnings").
 # This file holds only what this repository decides otherwise, as one key under [*.cs] with the
 # reason in a comment above it. On 2026-12-10 there is no such deviation.

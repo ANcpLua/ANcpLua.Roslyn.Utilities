@@ -1,14 +1,5 @@
 <Project>
 
-    <!-- ═══════════════════════════════════════════════════════════════════════
-         SHARED RULE SET
-         Used by: every project, through the GlobalPackageReference in Directory.Packages.props
-         ═══════════════════════════════════════════════════════════════════════ -->
-    <PropertyGroup Label="Rule set">
-        <!-- renovate: datasource=nuget depName=ANcpLua.NET.Sdk -->
-        <ANcpLuaNetSdkVersion>5.1.19</ANcpLuaNetSdkVersion>
-    </PropertyGroup>
-
     <PropertyGroup Label="Roslyn">
         <SystemSecurityCryptographyPkcsVersion>11.0.1</SystemSecurityCryptographyPkcsVersion>
         <RoslynVersion>5.12.0</RoslynVersion>

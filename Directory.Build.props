@@ -1,4 +1,5 @@
 <Project>
+    <Sdk Name="ANcpLua.NET.Sdk" />
     <Import Project="Version.props" />
     <!-- SDK-owned properties - centralized here, NOT in individual csproj files -->
     <PropertyGroup>
@@ -13,30 +14,15 @@
         <Version Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</Version>
         <Version Condition="'$(VersionSuffix)' == ''">$(VersionPrefix)</Version>
 
-        <!-- Deterministic builds for reproducibility -->
-        <Deterministic>true</Deterministic>
-        <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
-
-        <!-- Which analyzers run and what they report is the shared rule set's: the ANcpLua.NET.Sdk package in
-             Directory.Packages.props sets EnableNETAnalyzers, EnforceCodeStyleInBuild, AnalysisLevel and AnalysisMode
-             after this file is read. Only whether a warning fails the build is decided here. -->
-        <!-- GitHub Actions only sets CI=true; without this mapping the warnings-as-errors gate below never fires in CI. -->
-        <ContinuousIntegrationBuild Condition="'$(ContinuousIntegrationBuild)' == '' AND '$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-
-        <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == '' AND '$(ContinuousIntegrationBuild)' == 'true'">true</MSBuildTreatWarningsAsErrors>
-        <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == '' AND '$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
+        <!-- Which analyzers run, what they report, the language defaults (LangVersion, Nullable, ImplicitUsings,
+             GenerateDocumentationFile, Deterministic) and warnings as errors in CI and Release builds come from
+             ANcpLua.NET.Sdk, named above and pinned in global.json under msbuild-sdks. A project sets a value
+             itself only where it differs (ImplicitUsings=disable, GenerateDocumentationFile=false). -->
 
         <!-- Package metadata -->
         <Authors>Alexander Nachtmann</Authors>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <RepositoryUrl>https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities</RepositoryUrl>
         <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
-    </PropertyGroup>
-
-    <!-- CI-specific settings -->
-    <PropertyGroup Condition="'$(CI)' == 'true'">
-        <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     </PropertyGroup>
 </Project>
