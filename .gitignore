@@ -32,7 +32,6 @@ docs/api/*.md
 
 # Claude Code project state
 .claude/worktrees/
-.claude/journal/
 .claude/elegance_pipeline/
 .worktrees/
 
