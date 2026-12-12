@@ -20,6 +20,9 @@ public partial class ProjectBuilder
     ///             <description>Adds a unique binary-log argument to commands that invoke MSBuild, before any application arguments.</description>
     ///         </item>
     ///         <item>
+    ///             <description>Lets a derived builder adjust the command (<see cref="ConfigureCommand" />) and retry it (<see cref="ShouldRetry" />).</description>
+    ///         </item>
+    ///         <item>
     ///             <description>
     ///                 Isolates the build environment by removing interfering environment variables (CI, GITHUB_*,
     ///                 MSBuild*, RUNNER_*).
@@ -53,6 +56,9 @@ public partial class ProjectBuilder
         {
             foreach (var file in System.IO.Directory.GetFiles(Directory.FullPath, "*", SearchOption.AllDirectories))
             {
+                if (IsBuildOutput(file))
+                    continue;
+
                 WriteOutput("File: " + file);
                 var content = await File.ReadAllTextAsync(file).ConfigureAwait(false);
                 WriteOutput(content);
@@ -73,9 +79,6 @@ public partial class ProjectBuilder
         var binlogPath = Directory.FullPath / $"msbuild-{Guid.NewGuid():N}.binlog";
         if (generatesBinlog)
             psi.ArgumentList.Add($"-bl:{binlogPath}");
-        if (arguments is not null)
-            foreach (var arg in arguments)
-                psi.ArgumentList.Add(arg);
 
         // Remove parent environment variables that can interfere
         psi.Environment.Remove("CI");
@@ -91,6 +94,12 @@ public partial class ProjectBuilder
         psi.Environment["DOTNET_ROOT_X64"] = Path.GetDirectoryName(psi.FileName);
         psi.Environment["DOTNET_HOST_PATH"] = psi.FileName;
 
+        ConfigureCommand(command, psi);
+
+        if (arguments is not null)
+            foreach (var arg in arguments)
+                psi.ArgumentList.Add(arg);
+
         if (environmentVariables is not null)
             foreach (var env in environmentVariables)
                 psi.Environment[env.Name] = env.Value;
@@ -98,6 +107,11 @@ public partial class ProjectBuilder
         WriteOutput?.Invoke("Executing: " + psi.FileName + " " + string.Join(' ', psi.ArgumentList));
 
         var result = await psi.RunAsTaskAsync().ConfigureAwait(false);
+        for (var attempt = 0; result.ExitCode is not 0 && ShouldRetry(result.Output, attempt); attempt++)
+        {
+            await Task.Delay(100 * (1 << attempt)).ConfigureAwait(false);
+            result = await psi.RunAsTaskAsync().ConfigureAwait(false);
+        }
 
         WriteOutput?.Invoke("Process exit code: " + result.ExitCode);
         WriteOutput?.Invoke(result.Output.ToString());
@@ -112,6 +126,37 @@ public partial class ProjectBuilder
         {
             RecordedProperties = recordedProperties
         };
+    }
+
+    /// <summary>
+    ///     Adjusts a command before it runs: called after the binary-log argument and the isolating environment
+    ///     variables are set, and before the caller's arguments and environment variables are added.
+    /// </summary>
+    /// <param name="command">The dotnet command, such as <c>build</c> or <c>run</c>.</param>
+    /// <param name="startInfo">The process start information to adjust.</param>
+    /// <remarks>The base implementation does nothing.</remarks>
+    protected virtual void ConfigureCommand(string command, ProcessStartInfo startInfo)
+    {
+    }
+
+    /// <summary>
+    ///     Decides whether a command that exited with a non-zero code runs again.
+    /// </summary>
+    /// <param name="output">The output of the failed run.</param>
+    /// <param name="attempt">The number of retries so far, starting at 0.</param>
+    /// <returns><see langword="true" /> to run the command again after a delay that doubles from 100 ms.</returns>
+    /// <remarks>The base implementation never retries.</remarks>
+    protected virtual bool ShouldRetry(ProcessOutputCollection output, int attempt)
+    {
+        return false;
+    }
+
+    private bool IsBuildOutput(string file)
+    {
+        var relative = Path.GetRelativePath(Directory.FullPath, file);
+        return relative.StartsWith("bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+               relative.StartsWith("obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+               file.EndsWith(".binlog", StringComparison.Ordinal);
     }
 
     /// <summary>

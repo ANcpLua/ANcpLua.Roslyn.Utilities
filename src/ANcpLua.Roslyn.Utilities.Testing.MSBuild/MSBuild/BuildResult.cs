@@ -40,6 +40,7 @@ public sealed record BuildResult(
     byte[] BinaryLogContent)
 {
     private Build? _cachedBuild;
+    private IReadOnlyList<SarifFileRunResult>? _cachedBinLogDiagnostics;
 
     /// <summary>
     ///     MSBuild properties that the project requested via
@@ -171,99 +172,96 @@ public sealed record BuildResult(
     }
 
     /// <summary>
-    ///     Checks if the build has any error diagnostic.
+    ///     Checks if the build reported any error.
     /// </summary>
-    /// <returns><see langword="true" /> if any SARIF result has level "error"; otherwise, <see langword="false" />.</returns>
+    /// <returns><see langword="true" /> if any reported diagnostic has level "error"; otherwise, <see langword="false" />.</returns>
     /// <remarks>
-    ///     Returns <see langword="false" /> if no SARIF file is available.
+    ///     Reported diagnostics are the SARIF results not suppressed in source and the warnings and errors the binary
+    ///     log holds from outside the compiler, such as NuGet's <c>NU*</c> codes or an MSBuild <c>&lt;Error&gt;</c>.
     /// </remarks>
     /// <seealso cref="HasError(string)" />
     /// <seealso cref="GetErrors" />
     public bool HasError()
     {
-        return SarifFile?.AllResults().Any(static r => r.Level == "error") ?? false;
+        return ReportedDiagnostics().Any(static r => r.Level == "error");
     }
 
     /// <summary>
-    ///     Checks if the build has an error with the specified rule ID.
+    ///     Checks if the build reported an error with the specified rule ID.
     /// </summary>
-    /// <param name="ruleId">The diagnostic rule ID to search for (e.g., "CS0001").</param>
-    /// <returns><see langword="true" /> if an error with the specified rule ID exists; otherwise, <see langword="false" />.</returns>
+    /// <param name="ruleId">The diagnostic rule ID to search for (e.g., "CS0001", "NU1101").</param>
+    /// <returns><see langword="true" /> if an error with the specified rule ID was reported; otherwise, <see langword="false" />.</returns>
     /// <remarks>
-    ///     Returns <see langword="false" /> if no SARIF file is available.
+    ///     Counts the same diagnostics as <see cref="HasError()" />.
     /// </remarks>
     /// <seealso cref="HasError()" />
     /// <seealso cref="GetErrors" />
     public bool HasError(string ruleId)
     {
-        return SarifFile?.AllResults().Any(r => r.Level == "error" && r.RuleId == ruleId) ?? false;
+        return ReportedDiagnostics().Any(r => r.Level == "error" && r.RuleId == ruleId);
     }
 
     /// <summary>
-    ///     Checks if the build has any warning diagnostic.
+    ///     Checks if the build reported any warning.
     /// </summary>
-    /// <returns><see langword="true" /> if any SARIF result has level "warning"; otherwise, <see langword="false" />.</returns>
+    /// <returns><see langword="true" /> if any reported diagnostic has level "warning"; otherwise, <see langword="false" />.</returns>
     /// <remarks>
-    ///     Returns <see langword="false" /> if no SARIF file is available.
+    ///     Reported diagnostics are the SARIF results not suppressed in source (<c>#pragma warning disable</c>,
+    ///     <c>[SuppressMessage]</c>) and the warnings the binary log holds from outside the compiler, such as NuGet's
+    ///     <c>NU*</c> codes or an MSBuild <c>&lt;Warning&gt;</c>.
     /// </remarks>
     /// <seealso cref="HasWarning(string)" />
     /// <seealso cref="GetWarnings" />
     public bool HasWarning()
     {
-        return SarifFile?.AllResults().Any(static r => r.Level == "warning") ?? false;
+        return ReportedDiagnostics().Any(static r => r.Level == "warning");
     }
 
     /// <summary>
-    ///     Checks if the build has a warning with the specified rule ID.
+    ///     Checks if the build reported a warning with the specified rule ID.
     /// </summary>
-    /// <param name="ruleId">The diagnostic rule ID to search for (e.g., "CS0162").</param>
-    /// <returns><see langword="true" /> if a warning with the specified rule ID exists; otherwise, <see langword="false" />.</returns>
+    /// <param name="ruleId">The diagnostic rule ID to search for (e.g., "CS0162", "NU1603").</param>
+    /// <returns><see langword="true" /> if a warning with the specified rule ID was reported; otherwise, <see langword="false" />.</returns>
     /// <remarks>
-    ///     Returns <see langword="false" /> if no SARIF file is available.
+    ///     Counts the same diagnostics as <see cref="HasWarning()" />: a warning suppressed in source does not count.
     /// </remarks>
     /// <seealso cref="HasWarning()" />
     /// <seealso cref="GetWarnings" />
     public bool HasWarning(string ruleId)
     {
-        return SarifFile?.AllResults().Any(r => r.Level == "warning" && r.RuleId == ruleId) ?? false;
+        return ReportedDiagnostics().Any(r => r.Level == "warning" && r.RuleId == ruleId);
     }
 
     /// <summary>
-    ///     Checks if the build has a note diagnostic with the specified rule ID.
+    ///     Checks if the build reported a note diagnostic with the specified rule ID.
     /// </summary>
     /// <param name="ruleId">The diagnostic rule ID to search for.</param>
-    /// <returns><see langword="true" /> if a note with the specified rule ID exists; otherwise, <see langword="false" />.</returns>
+    /// <returns><see langword="true" /> if a note with the specified rule ID was reported; otherwise, <see langword="false" />.</returns>
     /// <remarks>
-    ///     Returns <see langword="false" /> if no SARIF file is available.
+    ///     A result suppressed in source does not count.
     /// </remarks>
     /// <seealso cref="HasInfo(string)" />
     public bool HasNote(string ruleId)
     {
-        return SarifFile?.AllResults().Any(r => r.Level == "note" && r.RuleId == ruleId) ?? false;
+        return ReportedDiagnostics().Any(r => r.Level == "note" && r.RuleId == ruleId);
     }
 
     /// <summary>
-    ///     Checks if the build has an info-level diagnostic with the specified rule ID.
+    ///     Checks if the build reported an info-level diagnostic with the specified rule ID.
     /// </summary>
     /// <param name="ruleId">The diagnostic rule ID to search for.</param>
     /// <returns>
-    ///     <see langword="true" /> if an info diagnostic with the specified rule ID exists; otherwise,
+    ///     <see langword="true" /> if an info diagnostic with the specified rule ID was reported; otherwise,
     ///     <see langword="false" />.
     /// </returns>
     /// <remarks>
-    ///     <para>
-    ///         This method matches diagnostics with level "note" or "none", which correspond
-    ///         to the Info severity in Roslyn diagnostics.
-    ///     </para>
-    ///     <para>
-    ///         Returns <see langword="false" /> if no SARIF file is available.
-    ///     </para>
+    ///     This method matches diagnostics with level "note" or "none", which correspond to the Info severity in
+    ///     Roslyn diagnostics. A result suppressed in source does not count.
     /// </remarks>
     /// <seealso cref="HasNote(string)" />
     public bool HasInfo(string ruleId)
     {
-        return SarifFile?.AllResults().Any(r =>
-            r.Level is "note" or "none" && r.RuleId == ruleId) ?? false;
+        return ReportedDiagnostics().Any(r => r.Level is "note" or "none" && r.RuleId == ruleId);
     }
 
     /// <summary>
@@ -360,39 +358,85 @@ public sealed record BuildResult(
     }
 
     /// <summary>
-    ///     Gets all diagnostic results from the SARIF file.
+    ///     Gets every diagnostic of the build: all SARIF results, suppressed ones included, and the warnings and errors
+    ///     the binary log holds from outside the compiler.
     /// </summary>
-    /// <returns>An enumerable of all SARIF results across all runs, or an empty enumerable if no SARIF file is available.</returns>
+    /// <returns>
+    ///     The SARIF results across all runs (check <see cref="SarifFileRunResult.IsSuppressed" />), followed by the
+    ///     binary log's non-compiler warnings and errors; empty when neither file is available.
+    /// </returns>
+    /// <remarks>
+    ///     The compiler writes the SARIF file, so NuGet's <c>NU*</c> codes and an MSBuild <c>&lt;Warning&gt;</c> or
+    ///     <c>&lt;Error&gt;</c> reach it only through the binary log. Compiler diagnostics are taken from the SARIF file
+    ///     alone, so none is listed twice.
+    /// </remarks>
     /// <seealso cref="GetErrors" />
     /// <seealso cref="GetWarnings" />
     /// <seealso cref="SarifFileRunResult" />
     public IEnumerable<SarifFileRunResult> GetAllDiagnostics()
     {
-        return SarifFile?.AllResults() ?? [];
+        return (SarifFile?.AllResults() ?? []).Concat(GetBinLogDiagnostics());
     }
 
     /// <summary>
-    ///     Gets all error diagnostics from the SARIF file.
+    ///     Gets the errors the build reported.
     /// </summary>
-    /// <returns>An enumerable of SARIF results with level "error".</returns>
+    /// <returns>The diagnostics with level "error", without results suppressed in source.</returns>
     /// <seealso cref="GetAllDiagnostics" />
     /// <seealso cref="GetWarnings" />
     /// <seealso cref="HasError()" />
     public IEnumerable<SarifFileRunResult> GetErrors()
     {
-        return GetAllDiagnostics().Where(static r => r.Level == "error");
+        return ReportedDiagnostics().Where(static r => r.Level == "error");
     }
 
     /// <summary>
-    ///     Gets all warning diagnostics from the SARIF file.
+    ///     Gets the warnings the build reported.
     /// </summary>
-    /// <returns>An enumerable of SARIF results with level "warning".</returns>
+    /// <returns>The diagnostics with level "warning", without results suppressed in source.</returns>
     /// <seealso cref="GetAllDiagnostics" />
     /// <seealso cref="GetErrors" />
     /// <seealso cref="HasWarning()" />
     public IEnumerable<SarifFileRunResult> GetWarnings()
     {
-        return GetAllDiagnostics().Where(static r => r.Level == "warning");
+        return ReportedDiagnostics().Where(static r => r.Level == "warning");
+    }
+
+    private IEnumerable<SarifFileRunResult> ReportedDiagnostics()
+    {
+        return GetAllDiagnostics().Where(static r => !r.IsSuppressed);
+    }
+
+    private IReadOnlyList<SarifFileRunResult> GetBinLogDiagnostics()
+    {
+        if (_cachedBinLogDiagnostics is not null)
+            return _cachedBinLogDiagnostics;
+
+        if (BinaryLogContent.Length == 0)
+            return _cachedBinLogDiagnostics = [];
+
+        var diagnostics = new List<SarifFileRunResult>();
+        var seen = new HashSet<(string?, string?, string?)>();
+        GetBuild().VisitAllChildren<AbstractDiagnostic>(diagnostic =>
+        {
+            if (diagnostic is not (Warning or Error))
+                return;
+
+            // The compiler's diagnostics are in the SARIF file, with their suppression state.
+            if (diagnostic.GetNearestParent<Microsoft.Build.Logging.StructuredLogger.Task>() is { Name: "Csc" or "Vbc" })
+                return;
+
+            var level = diagnostic is Error ? "error" : "warning";
+            if (seen.Add((level, diagnostic.Code, diagnostic.Text)))
+                diagnostics.Add(new SarifFileRunResult
+                {
+                    RuleId = diagnostic.Code,
+                    Level = level,
+                    Message = new SarifFileRunResultMessage { Text = diagnostic.Text }
+                });
+        });
+
+        return _cachedBinLogDiagnostics = diagnostics;
     }
 }
 
@@ -486,6 +530,24 @@ public sealed class SarifFileRunResult
     public SarifFileRunResultMessage? Message { get; init; }
 
     /// <summary>
+    ///     Gets the suppressions recorded for this result, such as a <c>#pragma warning disable</c> or a
+    ///     <c>[SuppressMessage]</c> attribute.
+    /// </summary>
+    /// <value>The suppressions, or <see langword="null" /> when the result carries none.</value>
+    [JsonPropertyName("suppressions")]
+    public SarifFileRunResultSuppression[]? Suppressions { get; init; }
+
+    /// <summary>
+    ///     Gets whether the result is suppressed: it carries at least one suppression and none of them has the status
+    ///     <c>underReview</c> or <c>rejected</c> (SARIF 2.1.0, section 3.27.23).
+    /// </summary>
+    /// <value><see langword="true" /> when the build did not report this result.</value>
+    [JsonIgnore]
+    public bool IsSuppressed =>
+        Suppressions is { Length: > 0 } suppressions &&
+        !suppressions.Any(static s => s.Status is "underReview" or "rejected");
+
+    /// <summary>
     ///     Returns a string representation of this result.
     /// </summary>
     /// <returns>A string in the format "level:ruleId message".</returns>
@@ -493,6 +555,31 @@ public sealed class SarifFileRunResult
     {
         return $"{Level}:{RuleId} {Message}";
     }
+}
+
+/// <summary>
+///     Represents one suppression of a SARIF result.
+/// </summary>
+/// <seealso cref="SarifFileRunResult.Suppressions" />
+public sealed class SarifFileRunResultSuppression
+{
+    /// <summary>
+    ///     Gets where the suppression was made: <c>inSource</c> (a pragma or an attribute) or <c>external</c>.
+    /// </summary>
+    [JsonPropertyName("kind")]
+    public string? Kind { get; init; }
+
+    /// <summary>
+    ///     Gets the suppression's status: <c>accepted</c>, <c>underReview</c> or <c>rejected</c>; absent means accepted.
+    /// </summary>
+    [JsonPropertyName("status")]
+    public string? Status { get; init; }
+
+    /// <summary>
+    ///     Gets the justification given for the suppression, if any.
+    /// </summary>
+    [JsonPropertyName("justification")]
+    public string? Justification { get; init; }
 }
 
 /// <summary>

@@ -285,8 +285,8 @@ public partial class ProjectBuilder
     ///     <para>
     ///         Mirrors <c>dotnet/sdk</c>'s <c>GetValuesCommand</c> pattern. The emitted csproj
     ///         contains a <c>_WriteRecordedProperties</c> target that runs <c>AfterTargets="Build"</c>
-    ///         and writes <c>obj/recorded.{TargetFramework}.properties</c> with <c>Name=Value</c>
-    ///         lines. After the build, retrieve values via
+    ///         in each inner build and writes every value whole, semicolons and line breaks included,
+    ///         to <c>obj/recorded/{TargetFramework}/{Name}.txt</c>. After the build, retrieve values via
     ///         <see cref="BuildResult.GetRecordedProperty" /> or assert via
     ///         <c>BuildResultAssertions.ShouldHaveRecordedProperty</c>.
     ///     </para>
@@ -307,51 +307,61 @@ public partial class ProjectBuilder
     /// </code>
     /// </example>
     /// <seealso cref="BuildResult.GetRecordedProperty" />
+    /// <exception cref="ArgumentException">A name is not a valid MSBuild property name.</exception>
     public ProjectBuilder RecordProperties(params string[] propertyNames)
     {
         foreach (var name in propertyNames)
+        {
+            if (!IsMSBuildPropertyName(name))
+                throw new ArgumentException($"'{name}' is not a valid MSBuild property name.", nameof(propertyNames));
+
             PropertiesToRecord.Add(name);
+        }
 
         return this;
+    }
+
+    private static bool IsMSBuildPropertyName(string name)
+    {
+        if (name.Length == 0 || !(char.IsAsciiLetter(name[0]) || name[0] == '_'))
+            return false;
+
+        foreach (var c in name)
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+                return false;
+
+        return true;
     }
 
     /// <summary>
     ///     Builds the inline MSBuild target XML that records requested properties to disk.
     /// </summary>
     /// <returns>
-    ///     XML for an inline <c>&lt;Target&gt;</c> emitting one <c>obj/recorded.{TargetFramework}.properties</c>
-    ///     per TFM, or <see cref="string.Empty" /> when no properties are recorded.
+    ///     XML for an inline <c>&lt;Target&gt;</c> that writes <c>obj/recorded/{TargetFramework}/{Name}.txt</c> per
+    ///     property and target framework, or <see cref="string.Empty" /> when no properties are recorded.
     /// </returns>
     /// <remarks>
     ///     Concrete builders should embed this XML in their generated csproj alongside
-    ///     <c>&lt;PropertyGroup&gt;</c> and <c>&lt;ItemGroup&gt;</c> blocks. The target uses
-    ///     <c>WriteLinesToFile</c> with <c>Overwrite="true"</c>, so re-runs of the same TFM
-    ///     produce idempotent output.
+    ///     <c>&lt;PropertyGroup&gt;</c> and <c>&lt;ItemGroup&gt;</c> blocks. Each file holds the value between
+    ///     brackets, escaped with <c>[MSBuild]::Escape</c> on the way so that MSBuild does not split it at semicolons.
+    ///     The target skips the outer build of a cross-targeting project, which has no target framework.
     /// </remarks>
     protected string GetRecordPropertiesTargetXml()
     {
         if (PropertiesToRecord.Count == 0)
             return string.Empty;
 
-        var sb = new StringBuilder();
+        var writes = new StringBuilder();
         foreach (var name in PropertiesToRecord.OrderBy(static n => n, StringComparer.Ordinal))
-        {
-            if (sb.Length > 0)
-                sb.AppendLine();
-
-            sb.Append("      <_Recorded Include=\"").Append(name).Append("=$(").Append(name).Append(")\" />");
-        }
-
-        var items = sb.ToString();
+            writes.AppendLine()
+                .Append("        <WriteLinesToFile File=\"$(_RecordedPropertiesDirectory)").Append(name)
+                .Append(".txt\" Lines=\"[$([MSBuild]::Escape($(").Append(name).Append(")))]\" Overwrite=\"true\" />");
 
         return $"""
-                  <Target Name="_WriteRecordedProperties" AfterTargets="Build">
-                    <ItemGroup>
-                {items}
-                    </ItemGroup>
-                    <WriteLinesToFile File="$(MSBuildProjectDirectory)\obj\recorded.$(TargetFramework).properties"
-                                      Lines="@(_Recorded)"
-                                      Overwrite="true" />
+                  <Target Name="_WriteRecordedProperties" AfterTargets="Build" Condition="'$(IsCrossTargetingBuild)' != 'true'">
+                    <PropertyGroup>
+                      <_RecordedPropertiesDirectory>$(MSBuildProjectDirectory)/obj/recorded/$(TargetFramework)/</_RecordedPropertiesDirectory>
+                    </PropertyGroup>{writes}
                   </Target>
                 """;
     }
@@ -361,38 +371,43 @@ public partial class ProjectBuilder
     /// </summary>
     /// <param name="projectDirectory">The project directory containing the <c>obj/</c> folder.</param>
     /// <returns>
-    ///     A dictionary keyed by target framework moniker, each entry mapping property name to value.
-    ///     Empty when no recording was requested or no files were produced.
+    ///     A dictionary keyed by target framework moniker, each entry mapping property name to value; a project
+    ///     without a target framework is keyed by the empty string. Empty when no recording was requested or no
+    ///     files were produced.
     /// </returns>
     protected static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> LoadRecordedProperties(string projectDirectory)
     {
-        var objDir = Path.Combine(projectDirectory, "obj");
-        if (!System.IO.Directory.Exists(objDir))
-            return new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-
         var result = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var file in System.IO.Directory.EnumerateFiles(objDir, "recorded.*.properties"))
-        {
-            var stem = Path.GetFileNameWithoutExtension(file);
-            const string Prefix = "recorded.";
-            if (!stem.StartsWith(Prefix, StringComparison.Ordinal))
-                continue;
+        var root = Path.Combine(projectDirectory, "obj", "recorded");
+        if (!System.IO.Directory.Exists(root))
+            return result;
 
-            var tfm = stem[Prefix.Length..];
-            var props = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var line in File.ReadLines(file))
-            {
-                var idx = line.IndexOf('=', StringComparison.Ordinal);
-                if (idx <= 0)
-                    continue;
-
-                props[line[..idx]] = line[(idx + 1)..];
-            }
-
-            result[tfm] = props;
-        }
+        AddRecordedProperties(result, root, string.Empty);
+        foreach (var directory in System.IO.Directory.EnumerateDirectories(root))
+            AddRecordedProperties(result, directory, Path.GetFileName(directory));
 
         return result;
+    }
+
+    private static void AddRecordedProperties(
+        Dictionary<string, IReadOnlyDictionary<string, string>> result, string directory, string targetFramework)
+    {
+        var props = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in System.IO.Directory.EnumerateFiles(directory, "*.txt"))
+        {
+            // WriteLinesToFile ends the line with Environment.NewLine; the brackets keep the value's own whitespace.
+            var text = File.ReadAllText(file);
+            if (text.EndsWith("\r\n", StringComparison.Ordinal))
+                text = text[..^2];
+            else if (text.EndsWith('\n'))
+                text = text[..^1];
+
+            if (text is ['[', .., ']'])
+                props[Path.GetFileNameWithoutExtension(file)] = text[1..^1];
+        }
+
+        if (props.Count > 0)
+            result[targetFramework] = props;
     }
 
     /// <summary>

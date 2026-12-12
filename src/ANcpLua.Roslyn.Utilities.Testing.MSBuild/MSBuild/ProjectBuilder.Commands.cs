@@ -200,11 +200,9 @@ public partial class ProjectBuilder
         // gets its own file; BuildResult merges them on read.
         var content = $"""
                        <Project Sdk="{RootSdk}">
-                           <PropertyGroup>
-                               <ErrorLog>BuildOutput.$(TargetFramework).sarif,version=2.1</ErrorLog>
-                           </PropertyGroup>
                            {propertiesElement}
                            {packagesElement}
+                       {ErrorLogPropertyGroup}
                        {GetRecordPropertiesTargetXml()}
                        </Project>
                        """;

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using System.Xml.Linq;
 using Meziantou.Framework;
 
@@ -218,12 +217,13 @@ public sealed class PackageProjectBuilder : ProjectBuilder
                            {innerSdkXmlElement}
                            <PropertyGroup>
                                {defaultOutputType}
-                               <ErrorLog>{SarifFileName},version=2.1</ErrorLog>
                                <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
                            </PropertyGroup>
                            {propertiesElement}
                            {packagesElement}
+                       {ErrorLogPropertyGroup}
                            {string.Join('\n', _additionalProjectElements.Select(static e => e.ToString()))}
+                       {GetRecordPropertiesTargetXml()}
                        </Project>
                        """;
 
@@ -231,112 +231,36 @@ public sealed class PackageProjectBuilder : ProjectBuilder
     }
 
     /// <summary>
-    ///     Executes a dotnet command with retry logic for SDK resolution failures.
+    ///     Runs <c>dotnet run</c> on the package project and points NuGet's caches into <see cref="PackageDirectory" />.
     /// </summary>
-    /// <param name="command">The dotnet command to execute.</param>
-    /// <param name="arguments">Optional additional arguments.</param>
-    /// <param name="environmentVariables">Optional environment variables.</param>
-    /// <returns>A task representing the build result.</returns>
-    /// <remarks>
-    ///     This implementation adds retry logic to handle transient SDK resolution failures
-    ///     (MSB4236, restore errors) by automatically retrying with exponential backoff.
-    /// </remarks>
-    public override async Task<BuildResult> ExecuteDotnetCommandAsync(
-        string command,
-        string[]? arguments = null,
-        (string Name, string Value)[]? environmentVariables = null)
+    /// <param name="command">The dotnet command.</param>
+    /// <param name="startInfo">The process start information to adjust.</param>
+    protected override void ConfigureCommand(string command, ProcessStartInfo startInfo)
     {
-        BuildCount++;
-
-        var psi = new ProcessStartInfo(await DotNetSdkHelpers.Get(SdkVersion).ConfigureAwait(false))
-        {
-            WorkingDirectory = Directory.FullPath,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        psi.ArgumentList.Add(command);
-
-        var dashDashIndex = arguments is not null ? Array.IndexOf(arguments, "--") : -1;
         if (command == "run")
         {
-            psi.ArgumentList.Add("--project");
-            psi.ArgumentList.Add(ProjectFilename ?? "TestPackage.csproj");
-
-            if (dashDashIndex >= 0 && arguments is not null)
-            {
-                for (var i = 0; i < dashDashIndex; i++)
-                    psi.ArgumentList.Add(arguments[i]);
-                psi.ArgumentList.Add("/bl");
-                for (var i = dashDashIndex; i < arguments.Length; i++)
-                    psi.ArgumentList.Add(arguments[i]);
-            }
-            else
-            {
-                if (arguments is not null)
-                    foreach (var arg in arguments)
-                        psi.ArgumentList.Add(arg);
-                psi.ArgumentList.Add("/bl");
-            }
-        }
-        else
-        {
-            if (arguments is not null)
-                foreach (var arg in arguments)
-                    psi.ArgumentList.Add(arg);
-            psi.ArgumentList.Add("/bl");
+            startInfo.ArgumentList.Add("--project");
+            startInfo.ArgumentList.Add(ProjectFilename ?? "TestPackage.csproj");
         }
 
-        psi.Environment.Remove("CI");
-        psi.Environment.Remove("DOTNET_ENVIRONMENT");
-        foreach (var kvp in psi.Environment.ToArray())
-            if (kvp.Key.StartsWith("GITHUB", StringComparison.Ordinal) ||
-                kvp.Key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) ||
-                kvp.Key.StartsWith("RUNNER_", StringComparison.Ordinal))
-                psi.Environment.Remove(kvp.Key);
+        startInfo.Environment["NUGET_HTTP_CACHE_PATH"] = PackageDirectory / "http-cache";
+        startInfo.Environment["NUGET_PACKAGES"] = PackageDirectory / "packages";
+        startInfo.Environment["NUGET_SCRATCH"] = PackageDirectory / "nuget-scratch";
+        startInfo.Environment["NUGET_PLUGINS_CACHE_PATH"] = PackageDirectory / "nuget-plugins-cache";
+    }
 
-        psi.Environment["MSBUILDLOGALLENVIRONMENTVARIABLES"] = "true";
-        psi.Environment["DOTNET_ROOT"] = Path.GetDirectoryName(psi.FileName);
-        psi.Environment["DOTNET_ROOT_X64"] = Path.GetDirectoryName(psi.FileName);
-        psi.Environment["DOTNET_HOST_PATH"] = psi.FileName;
-        psi.Environment["NUGET_HTTP_CACHE_PATH"] = PackageDirectory / "http-cache";
-        psi.Environment["NUGET_PACKAGES"] = PackageDirectory / "packages";
-        psi.Environment["NUGET_SCRATCH"] = PackageDirectory / "nuget-scratch";
-        psi.Environment["NUGET_PLUGINS_CACHE_PATH"] = PackageDirectory / "nuget-plugins-cache";
-
-        if (environmentVariables is not null)
-            foreach (var env in environmentVariables)
-                psi.Environment[env.Name] = env.Value;
-
-        var result = await psi.RunAsTaskAsync().ConfigureAwait(false);
-
-        // Retry logic for SDK resolution failures
-        const int MaxRetries = 5;
-        for (var retry = 0; retry < MaxRetries && result.ExitCode is not 0; retry++)
-            if (result.Output.Any(static line =>
-                    line.Text.Contains("error MSB4236", StringComparison.Ordinal) ||
-                    line.Text.Contains("The project file may be invalid or missing targets required for restore",
-                        StringComparison.Ordinal)))
-            {
-                await Task.Delay(100 * (1 << retry)).ConfigureAwait(false);
-                result = await psi.RunAsTaskAsync().ConfigureAwait(false);
-            }
-            else
-            {
-                break;
-            }
-
-        var sarifPath = Directory.FullPath / SarifFileName;
-        SarifFile? sarif = null;
-        if (File.Exists(sarifPath))
-        {
-            var bytes = await File.ReadAllBytesAsync(sarifPath).ConfigureAwait(false);
-            sarif = JsonSerializer.Deserialize<SarifFile>(bytes);
-        }
-
-        var binlogContent = await File.ReadAllBytesAsync(Directory.FullPath / "msbuild.binlog").ConfigureAwait(false);
-
-        return new BuildResult(result.ExitCode, result.Output, sarif, binlogContent);
+    /// <summary>
+    ///     Retries up to five times when the SDK under test was not resolved yet (MSB4236, or restore finding no targets).
+    /// </summary>
+    /// <param name="output">The output of the failed run.</param>
+    /// <param name="attempt">The number of retries so far.</param>
+    /// <returns><see langword="true" /> while the failure is an SDK resolution failure and fewer than five retries ran.</returns>
+    protected override bool ShouldRetry(ProcessOutputCollection output, int attempt)
+    {
+        return attempt < 5 && output.Any(static line =>
+            line.Text.Contains("error MSB4236", StringComparison.Ordinal) ||
+            line.Text.Contains("The project file may be invalid or missing targets required for restore",
+                StringComparison.Ordinal));
     }
 
     private string GetSdkElementContent(string packageName)

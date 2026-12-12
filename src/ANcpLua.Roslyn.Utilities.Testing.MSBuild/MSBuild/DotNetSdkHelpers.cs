@@ -53,7 +53,8 @@ public enum NetSdkVersion
 ///         <item>Thread-safe with keyed async locking to prevent concurrent downloads of the same version</item>
 ///         <item>Automatically detects the current runtime identifier for cross-platform support</item>
 ///         <item>Handles both ZIP (Windows) and TAR.GZ (Linux/macOS) archive formats</item>
-///         <item>Sets appropriate Unix file permissions on non-Windows platforms</item>
+///         <item>Keeps the archive's symbolic links and Unix file modes on Linux and macOS</item>
+///         <item>Extracts a cache folder again when it lacks the completion marker, which heals copies left by earlier releases</item>
 ///     </list>
 /// </remarks>
 /// <seealso cref="NetSdkVersion" />
@@ -73,6 +74,11 @@ public static class DotNetSdkHelpers
     ///     Keyed async lock to prevent concurrent downloads of the same SDK version.
     /// </summary>
     private static readonly KeyedAsyncLock<NetSdkVersion> s_keyedAsyncLock = new();
+
+    /// <summary>
+    ///     The file written into a cache folder once its extraction is complete; a folder without it is extracted again.
+    /// </summary>
+    internal const string CompleteMarkerFileName = ".ancplua-sdk-complete";
 
     /// <summary>
     ///     Gets the release channel (<c>major.minor</c>) of a downloadable SDK version.
@@ -100,10 +106,10 @@ public static class DotNetSdkHelpers
     ///     </para>
     ///     <list type="bullet">
     ///         <item>Checks the in-memory cache for a previously resolved path</item>
-    ///         <item>Checks if the SDK already exists on disk in the cache directory</item>
-    ///         <item>If not cached, downloads the latest SDK release for the specified major version</item>
-    ///         <item>Extracts the SDK to a temporary directory, then moves it to the cache location</item>
-    ///         <item>On Unix platforms, sets executable permissions on <c>dotnet</c> and <c>csc</c> binaries</item>
+    ///         <item>Checks if a complete copy of the SDK (one with the completion marker) exists in the cache directory</item>
+    ///         <item>If not, downloads the latest SDK release for the specified major version</item>
+    ///         <item>Extracts the SDK, with its symbolic links and file modes, into a temporary sibling folder</item>
+    ///         <item>Replaces an incomplete cache folder and moves the new copy to the cache location</item>
     ///     </list>
     ///     <para>
     ///         The SDK is downloaded from the official Microsoft .NET release channels using
@@ -151,15 +157,18 @@ public static class DotNetSdkHelpers
             var finalFolderPath = FullPath.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) / "ANcpLua" /
                                   "dotnet" / latestSdk.Version.ToString();
             var finalDotnetPath = finalFolderPath / (OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-            if (File.Exists(finalDotnetPath))
+            var finalMarkerPath = finalFolderPath / CompleteMarkerFileName;
+            if (File.Exists(finalMarkerPath) && File.Exists(finalDotnetPath))
             {
                 s_values[version] = finalDotnetPath;
                 return finalDotnetPath;
             }
 
-            var tempFolder = FullPath.GetTempPath() / "dotnet" / Guid.NewGuid().ToString("N");
+            // Extract next to the cache folder, so the move below stays on one volume.
+            var tempFolder = finalFolderPath.Parent / $"{latestSdk.Version}.{Guid.NewGuid():N}.tmp";
 
             var bytes = await s_httpClient.GetByteArrayAsync(file.Address).ConfigureAwait(false);
+            Directory.CreateDirectory(tempFolder);
             if (Path.GetExtension(file.Name) is ".zip")
             {
                 using var ms = new MemoryStream(bytes);
@@ -171,50 +180,28 @@ public static class DotNetSdkHelpers
                 using var ms = new MemoryStream(bytes);
                 var gz = new GZipStream(ms, CompressionMode.Decompress);
                 await using var gzScope = gz.ConfigureAwait(false);
-                var tar = new TarReader(gz);
-                await using var tarScope = tar.ConfigureAwait(false);
-                while ((await tar.GetNextEntryAsync().ConfigureAwait(false)) is { } entry)
-                {
-                    var destinationPath = tempFolder / entry.Name;
-                    switch (entry.EntryType)
-                    {
-                        case TarEntryType.Directory:
-                            Directory.CreateDirectory(destinationPath);
-                            break;
-                        case TarEntryType.RegularFile:
-                        {
-                            if (Path.GetDirectoryName(destinationPath) is { } parentDir)
-                                Directory.CreateDirectory(parentDir);
-                            var entryStream = entry.DataStream;
-                            var outputStream = File.Create(destinationPath);
-                            await using var outputScope = outputStream.ConfigureAwait(false);
-                            if (entryStream is not null) await entryStream.CopyToAsync(outputStream).ConfigureAwait(false);
-                            break;
-                        }
-                    }
-                }
+                // TarFile keeps the archive's symbolic links and Unix file modes. The SDK tarballs link
+                // duplicate files (11.0.101: 426 links, among them Roslyn/bincore/Microsoft.CodeAnalysis.dll),
+                // and csc cannot start without them.
+                await TarFile.ExtractToDirectoryAsync(gz, tempFolder, overwriteFiles: true).ConfigureAwait(false);
             }
 
-            if (!OperatingSystem.IsWindows())
+            await File.WriteAllTextAsync(tempFolder / CompleteMarkerFileName, file.Address.ToString()).ConfigureAwait(false);
+
+            // A cache folder without the marker is an interrupted extraction or comes from 5.2.10 or older,
+            // whose extraction dropped the tarball's symbolic links and file modes; replace it.
+            if (Directory.Exists(finalFolderPath))
+                Directory.Delete(finalFolderPath, recursive: true);
+
+            try
             {
-                var tempDotnetPath = tempFolder / "dotnet";
-
-                Console.WriteLine("Updating permissions of " + tempDotnetPath);
-                File.SetUnixFileMode(tempDotnetPath,
-                    UnixFileMode.UserRead | UnixFileMode.UserExecute | UnixFileMode.GroupRead |
-                    UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-
-                foreach (var cscPath in Directory.GetFiles(tempFolder, "csc", SearchOption.AllDirectories))
-                {
-                    Console.WriteLine("Updating permissions of " + cscPath);
-                    File.SetUnixFileMode(cscPath,
-                        UnixFileMode.UserRead | UnixFileMode.UserExecute | UnixFileMode.GroupRead |
-                        UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-                }
+                Directory.Move(tempFolder, finalFolderPath);
             }
-
-            finalFolderPath.CreateParentDirectory();
-            Directory.Move(tempFolder, finalFolderPath);
+            catch (IOException) when (File.Exists(finalMarkerPath))
+            {
+                // Another process finished the same SDK first.
+                Directory.Delete(tempFolder, recursive: true);
+            }
 
             if (!File.Exists(finalDotnetPath))
                 throw new InvalidOperationException($"SDK download failed. Expected dotnet at: {finalDotnetPath}");

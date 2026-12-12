@@ -60,9 +60,20 @@ public readonly record struct NuGetReference(string Name, string Version);
 public partial class ProjectBuilder : IAsyncDisposable
 {
     /// <summary>
-    ///     The SARIF output filename used for diagnostic output.
+    ///     The SARIF file name without a target framework. The builders write <c>BuildOutput.{TargetFramework}.sarif</c>;
+    ///     the loader still reads a <c>BuildOutput.sarif</c> that a project of its own declares.
     /// </summary>
     protected const string SarifFileName = "BuildOutput.sarif";
+
+    /// <summary>
+    ///     The <c>ErrorLog</c> property group of a generated project. It follows the project's own properties, so
+    ///     <c>$(TargetFramework)</c> is set when MSBuild reads it, and it yields to an <c>ErrorLog</c> set before it.
+    /// </summary>
+    internal const string ErrorLogPropertyGroup = """
+                                                   <PropertyGroup>
+                                                       <ErrorLog Condition="'$(ErrorLog)' == ''">BuildOutput.$(TargetFramework).sarif,version=2.1</ErrorLog>
+                                                   </PropertyGroup>
+                                                   """;
 
     /// <summary>
     ///     Creates a new <see cref="ProjectBuilder" /> with an isolated temporary directory.
@@ -137,8 +148,8 @@ public partial class ProjectBuilder : IAsyncDisposable
     ///     <para>
     ///         When non-empty, <see cref="GenerateCsprojFile" /> emits a
     ///         <c>_WriteRecordedProperties</c> target that runs <c>AfterTargets="Build"</c>
-    ///         and writes one <c>obj/recorded.{TargetFramework}.properties</c> file per TFM
-    ///         containing <c>Name=Value</c> lines for every requested property.
+    ///         and writes one <c>obj/recorded/{TargetFramework}/{Name}.txt</c> file per TFM
+    ///         and requested property.
     ///     </para>
     ///     <para>
     ///         <see cref="ExecuteDotnetCommandAsync" /> reads those files into
