@@ -48,7 +48,6 @@
     <PackageVersion Include="TUnit.Core" Version="$(TUnitCoreVersion)" />
     <PackageVersion Include="bunit" Version="$(BunitVersion)" />
     <PackageVersion Include="AngleSharp" Version="$(AngleSharpVersion)" />
-    <PackageVersion Include="Meziantou.Framework" Version="$(MeziantouFrameworkVersion)" />
   </ItemGroup>
   <ItemGroup Label="MSBuild Testing">
     <PackageVersion Include="MSBuild.StructuredLogger" Version="$(MSBuildStructuredLoggerVersion)" />

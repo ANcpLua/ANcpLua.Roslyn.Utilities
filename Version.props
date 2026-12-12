@@ -27,16 +27,9 @@
          Used by: Roslyn.Utilities.Testing, Roslyn.Utilities.Testing.MSBuild
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Meziantou">
-        <!-- Held at 5.0.15 (verified 2026-07-16): 5.0.16+ marks ProcessStartInfo.RunAsTaskAsync /
-             ProcessOutputCollection [Obsolete] (14x CS0618) and 6.0 removes them (redesigned into
-             Meziantou.Framework.ProcessWrapper's ProcessWrapper/ProcessInstance API). BuildResult
-             exposes ProcessOutputCollection in Roslyn.Utilities.Testing's PUBLIC API, so moving off
-             it is a deliberate breaking change for consumers — migrate the MSBuild plumbing
-             (5 call sites + BuildResult surface) first, then bump to 6.x. -->
-        <MeziantouFrameworkVersion>5.0.15</MeziantouFrameworkVersion>
-        <MeziantouFullPathVersion>3.0.1</MeziantouFullPathVersion>
-        <MeziantouTemporaryDirectoryVersion>3.0.1</MeziantouTemporaryDirectoryVersion>
-        <MeziantouThreadingVersion>3.0.0</MeziantouThreadingVersion>
+        <MeziantouFullPathVersion>3.0.21</MeziantouFullPathVersion>
+        <MeziantouTemporaryDirectoryVersion>3.0.21</MeziantouTemporaryDirectoryVersion>
+        <MeziantouThreadingVersion>3.1.10</MeziantouThreadingVersion>
     </PropertyGroup>
 
     <!-- ═══════════════════════════════════════════════════════════════════════
@@ -44,12 +37,12 @@
          Used by: SDK, Roslyn.Utilities.Testing, Analyzers.Tests
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Testing">
-        <XunitV3Version>3.2.2</XunitV3Version>
-        <NUnitVersion>4.6.1</NUnitVersion>
-        <TUnitCoreVersion>1.60.0</TUnitCoreVersion>
-        <BunitVersion>2.9.0</BunitVersion>
-        <AngleSharpVersion>1.7.2</AngleSharpVersion>
-        <AwesomeAssertionsVersion>9.4.0</AwesomeAssertionsVersion>
+        <XunitV3Version>4.0.4</XunitV3Version>
+        <NUnitVersion>5.0.0</NUnitVersion>
+        <TUnitCoreVersion>1.92.1</TUnitCoreVersion>
+        <BunitVersion>2.15.2</BunitVersion>
+        <AngleSharpVersion>1.11.1</AngleSharpVersion>
+        <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
     </PropertyGroup>
 
     <!-- ═══════════════════════════════════════════════════════════════════════
@@ -58,7 +51,7 @@
          (Diagnostics.Testing, Telemetry.Abstractions), Testing.Xunit/NUnit/TUnit (Mvc.Testing)
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Microsoft.Extensions">
-        <MicrosoftExtensionsVersion>11.0.1</MicrosoftExtensionsVersion>
+        <MicrosoftExtensionsVersion>11.1.0</MicrosoftExtensionsVersion>
         <AspNetCoreVersion>11.0.1</AspNetCoreVersion>
         <BclHashCodeVersion>6.0.0</BclHashCodeVersion>
         <SystemThreadingChannelsVersion>11.0.1</SystemThreadingChannelsVersion>
@@ -69,7 +62,7 @@
          Used by: Roslyn.Utilities.Testing.MSBuild
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Build Tools">
-        <MSBuildStructuredLoggerVersion>2.3.213</MSBuildStructuredLoggerVersion>
+        <MSBuildStructuredLoggerVersion>2.3.269</MSBuildStructuredLoggerVersion>
         <MicrosoftDeploymentDotNetReleasesVersion>1.0.2</MicrosoftDeploymentDotNetReleasesVersion>
     </PropertyGroup>
 </Project>

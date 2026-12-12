@@ -244,9 +244,10 @@ public class NuGetPackageFixture : IAsyncLifetime
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
-            psi.ArgumentList.AddRange("restore", "--no-cache");
+            psi.ArgumentList.Add("restore");
+            psi.ArgumentList.Add("--no-cache");
 
-            var result = await psi.RunAsTaskAsync(CancellationToken.None).ConfigureAwait(false);
+            var result = await ProcessRunner.RunAsync(psi).ConfigureAwait(false);
             if (result.ExitCode is not 0)
                 throw new InvalidOperationException(
                     $"NuGet cache pre-warm failed with exit code {result.ExitCode}. Output: {result.Output}");

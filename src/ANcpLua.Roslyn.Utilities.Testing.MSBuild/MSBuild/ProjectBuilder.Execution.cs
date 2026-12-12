@@ -106,11 +106,11 @@ public partial class ProjectBuilder
 
         WriteOutput?.Invoke("Executing: " + psi.FileName + " " + string.Join(' ', psi.ArgumentList));
 
-        var result = await psi.RunAsTaskAsync().ConfigureAwait(false);
+        var result = await ProcessRunner.RunAsync(psi).ConfigureAwait(false);
         for (var attempt = 0; result.ExitCode is not 0 && ShouldRetry(result.Output, attempt); attempt++)
         {
             await Task.Delay(100 * (1 << attempt)).ConfigureAwait(false);
-            result = await psi.RunAsTaskAsync().ConfigureAwait(false);
+            result = await ProcessRunner.RunAsync(psi).ConfigureAwait(false);
         }
 
         WriteOutput?.Invoke("Process exit code: " + result.ExitCode);

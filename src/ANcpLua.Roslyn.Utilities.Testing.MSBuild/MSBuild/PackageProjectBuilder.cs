@@ -532,7 +532,7 @@ public sealed class PackageProjectBuilder : ProjectBuilder
             foreach (var arg in arguments)
                 psi.ArgumentList.Add(arg);
 
-        return psi.RunAsTaskAsync();
+        return ProcessRunner.RunAsync(psi);
     }
 
     #endregion
