@@ -208,7 +208,7 @@ This repo also ships **`ANcpLua.Analyzers.AotReflection`** — an incremental so
 
 - **[ANcpLua.NET.Sdk](https://github.com/ANcpLua/ANcpLua.NET.Sdk)** — opinionated .NET SDK wrapper built on the same conventions
 - **[Ward](https://github.com/ANcpLua/Ward)** — rules for mistakes coding agents make, and the `ward` command that gives each rule's fix
-- **[ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers)** — the earlier analyzer catalogue built on these utilities; counts as archived since 2026-12-12
+- **[ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers)** — the earlier agent analyzer catalogue built on these utilities; counts as archived since 2026-12-12, after the rules agents can maintain were extracted into Ward
 - **[ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents)** — agent test doubles, MAF conformance, workflow fixtures (archived 2026-12-10; its packages stay on NuGet)
 
 ## License
