@@ -8,6 +8,6 @@
     "runner": "Microsoft.Testing.Platform"
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "6.0.0"
+    "ANcpLua.NET.Sdk": "6.0.6"
   }
 }
