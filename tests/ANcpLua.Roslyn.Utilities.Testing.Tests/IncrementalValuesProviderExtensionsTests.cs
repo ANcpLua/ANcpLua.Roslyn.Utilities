@@ -65,7 +65,7 @@ public sealed class IncrementalValuesProviderExtensionsTests
             [CSharpSyntaxTree.ParseText("class C { }", cancellationToken: ct)],
             references: [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)]);
 
-#pragma warning disable xUnit1051
+#pragma warning disable xUnit1051 // RunGenerators gets cts.Token on purpose: the test cancels it to see OperationCanceledException
         Action act = () => driver.RunGenerators(compilation, cts.Token);
 #pragma warning restore xUnit1051
 

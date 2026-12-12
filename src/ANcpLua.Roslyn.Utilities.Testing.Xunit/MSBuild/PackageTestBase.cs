@@ -148,13 +148,10 @@ public abstract class PackageTestBase<TFixture>
     /// result.ShouldSucceed();
     /// </code>
     /// </example>
-    protected virtual Task<BuildResult> QuickBuild(
+    protected abstract Task<BuildResult> QuickBuild(
         string code,
         string tfm = Tfm.Net110,
-        params (string Key, string Value)[] extraProps)
-    {
-        throw new NotImplementedException();
-    }
+        params (string Key, string Value)[] extraProps);
 
     /// <summary>
     ///     Builds a library project with the provided source code.
@@ -179,13 +176,10 @@ public abstract class PackageTestBase<TFixture>
     /// result.ShouldSucceed();
     /// </code>
     /// </example>
-    protected virtual Task<BuildResult> BuildLibrary(
+    protected abstract Task<BuildResult> BuildLibrary(
         string code,
         string tfm = Tfm.Net110,
-        params (string Key, string Value)[] extraProps)
-    {
-        throw new NotImplementedException();
-    }
+        params (string Key, string Value)[] extraProps);
 
     /// <summary>
     ///     Builds an executable project with the provided source code.
@@ -210,13 +204,10 @@ public abstract class PackageTestBase<TFixture>
     /// result.ShouldSucceed();
     /// </code>
     /// </example>
-    protected virtual Task<BuildResult> BuildExe(
+    protected abstract Task<BuildResult> BuildExe(
         string code,
         string tfm = Tfm.Net110,
-        params (string Key, string Value)[] extraProps)
-    {
-        throw new NotImplementedException();
-    }
+        params (string Key, string Value)[] extraProps);
 }
 
 /// <summary>

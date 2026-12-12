@@ -135,7 +135,9 @@ set. The root `Directory.Build.props` names `ANcpLua.NET.Sdk` as an MSBuild SDK
 6.0 (2026-12-11) it brings the rule files, four analysis properties (`EnableNETAnalyzers`,
 `EnforceCodeStyleInBuild`, `AnalysisLevel` `latest`, `AnalysisMode` `None`), build and restore
 defaults, `LangVersion`, `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile` and warnings as
-errors in CI and Release builds, each only where a project leaves it empty; it injects no package.
+errors in CI and Release builds, each only where a project leaves it empty. Since 6.1 (2026-12-12) it also
+installs ANcpLua.Ward (WD rules for mistakes coding agents make; `dotnet ward explain <ID>`, or
+`dnx -y ANcpLua.Ward.Cli explain <ID>` without the tool, prints a rule's fix); `<Ward>off</Ward>` turns it off.
 Until 6.0 it came in as a `GlobalPackageReference` that brought the rule set only. The set's spec is `docs/specs/shared-rule-set.md` in
 `ANcpLua/ANcpLua.NET.Sdk`. Before 2026-12-10 the rule files came from a sibling checkout of that
 repository, which CI did not have, so a laptop and CI built under different rules.

@@ -274,9 +274,10 @@ internal
         {
             return _reader.GetValue(_ordinal).ToString() ?? "NULL";
         }
-        catch
+        catch (Exception ex)
         {
-            return "Err";
+            // ToString must not throw (debuggers and log lines call it); name the failure instead of hiding it.
+            return "Err: " + ex.GetType().Name;
         }
     }
 }

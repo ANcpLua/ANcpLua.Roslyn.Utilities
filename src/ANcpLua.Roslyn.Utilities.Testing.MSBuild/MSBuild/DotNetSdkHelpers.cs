@@ -169,7 +169,8 @@ public static class DotNetSdkHelpers
             }
 
             // The keyed lock covers this process; the lock file covers test processes that run side by side.
-            using (await AcquireCacheLockAsync(finalFolderPath.Parent / $"{latestSdk.Version}.lock").ConfigureAwait(false))
+            var cacheLock = await AcquireCacheLockAsync(finalFolderPath.Parent / $"{latestSdk.Version}.lock").ConfigureAwait(false);
+            await using (cacheLock.ConfigureAwait(false))
             {
                 if (!File.Exists(finalMarkerPath) || !File.Exists(finalDotnetPath))
                     await InstallAsync(file.Address, Path.GetExtension(file.Name), finalFolderPath, finalDotnetPath,
@@ -209,7 +210,8 @@ public static class DotNetSdkHelpers
             using var ms = new MemoryStream(bytes);
             if (extension is ".zip")
             {
-                using var zip = new ZipArchive(ms);
+                var zip = new ZipArchive(ms);
+                await using var zipScope = zip.ConfigureAwait(false);
                 await zip.ExtractToDirectoryAsync(tempFolder, true).ConfigureAwait(false);
             }
             else
@@ -244,14 +246,14 @@ public static class DotNetSdkHelpers
     private static async Task<FileStream> AcquireCacheLockAsync(FullPath lockPath)
     {
         lockPath.CreateParentDirectory();
-        var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(30);
+        var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             try
             {
                 return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException) when (DateTime.UtcNow < deadline)
+            catch (IOException) when (TimeProvider.System.GetElapsedTime(started) < TimeSpan.FromMinutes(30))
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);
             }
