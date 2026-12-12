@@ -50,7 +50,7 @@ public sealed record BuildResult(
     /// <remarks>
     ///     <para>
     ///         Populated by <c>ProjectBuilder.ExecuteDotnetCommandAsync</c> from the
-    ///         <c>obj/recorded.{TargetFramework}.properties</c> files written by the inline
+    ///         <c>obj/recorded/{TargetFramework}/{Name}.txt</c> files written by the inline
     ///         <c>_WriteRecordedProperties</c> target. Mirrors <c>dotnet/sdk</c>'s
     ///         <c>GetValuesCommand</c> pattern.
     ///     </para>
@@ -366,9 +366,11 @@ public sealed record BuildResult(
     ///     binary log's non-compiler warnings and errors; empty when neither file is available.
     /// </returns>
     /// <remarks>
-    ///     The compiler writes the SARIF file, so NuGet's <c>NU*</c> codes and an MSBuild <c>&lt;Warning&gt;</c> or
-    ///     <c>&lt;Error&gt;</c> reach it only through the binary log. Compiler diagnostics are taken from the SARIF file
-    ///     alone, so none is listed twice.
+    ///     The compiler writes the SARIF file, so NuGet's <c>NU*</c> codes, an MSBuild <c>&lt;Warning&gt;</c> or
+    ///     <c>&lt;Error&gt;</c> and the compiler task's own errors (<c>MSB6004</c>, <c>MSB6006</c>) reach it only through
+    ///     the binary log. A compiler diagnostic whose code the SARIF file holds is taken from there alone, so none is
+    ///     listed twice. NuGet warnings depend on the machine too: <c>NU1900</c> appears when the vulnerability data
+    ///     cannot be fetched, for example offline.
     /// </remarks>
     /// <seealso cref="GetErrors" />
     /// <seealso cref="GetWarnings" />
@@ -417,13 +419,17 @@ public sealed record BuildResult(
 
         var diagnostics = new List<SarifFileRunResult>();
         var seen = new HashSet<(string?, string?, string?)>();
+        var sarifCodes = (SarifFile?.AllResults() ?? []).Select(static r => r.RuleId).ToHashSet(StringComparer.Ordinal);
         GetBuild().VisitAllChildren<AbstractDiagnostic>(diagnostic =>
         {
             if (diagnostic is not (Warning or Error))
                 return;
 
-            // The compiler's diagnostics are in the SARIF file, with their suppression state.
-            if (diagnostic.GetNearestParent<Microsoft.Build.Logging.StructuredLogger.Task>() is { Name: "Csc" or "Vbc" })
+            // A compiler diagnostic the SARIF file holds is taken from there, with its suppression state. The compiler
+            // task's own errors (MSB6004, MSB6006) and every compiler diagnostic of a build whose SARIF file is
+            // missing come from the binary log only.
+            if (diagnostic.GetNearestParent<Microsoft.Build.Logging.StructuredLogger.Task>() is { Name: "Csc" or "Vbc" } &&
+                sarifCodes.Contains(diagnostic.Code))
                 return;
 
             var level = diagnostic is Error ? "error" : "warning";

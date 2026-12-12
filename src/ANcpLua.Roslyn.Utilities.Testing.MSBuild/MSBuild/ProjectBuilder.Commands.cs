@@ -202,7 +202,7 @@ public partial class ProjectBuilder
                        <Project Sdk="{RootSdk}">
                            {ToProjectXml(propertiesElement)}
                            {ToProjectXml(packagesElement)}
-                       {ErrorLogPropertyGroup}
+                       {GetErrorLogPropertyGroupXml()}
                        {GetRecordPropertiesTargetXml()}
                        </Project>
                        """;

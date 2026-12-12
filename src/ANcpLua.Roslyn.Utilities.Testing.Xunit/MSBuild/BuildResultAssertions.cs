@@ -102,7 +102,7 @@ public static class BuildResultAssertions
     /// <remarks>
     ///     <list type="bullet">
     ///         <item>
-    ///             <description>Uses SARIF output to detect warnings by rule ID.</description>
+    ///             <description>Counts the warnings the build reported: the SARIF results not suppressed in source and the binary log's warnings from outside the compiler (see <see cref="BuildResult.HasWarning(string)" />).</description>
     ///         </item>
     ///         <item>
     ///             <description>On failure, includes the full process output in the assertion message.</description>
@@ -128,7 +128,7 @@ public static class BuildResultAssertions
     /// <remarks>
     ///     <list type="bullet">
     ///         <item>
-    ///             <description>Uses SARIF output to verify absence of the warning.</description>
+    ///             <description>Counts the same warnings as <see cref="BuildResult.HasWarning(string)" />; a warning suppressed in source is absent.</description>
     ///         </item>
     ///         <item>
     ///             <description>On failure, includes the full process output in the assertion message.</description>
@@ -154,7 +154,7 @@ public static class BuildResultAssertions
     /// <remarks>
     ///     <list type="bullet">
     ///         <item>
-    ///             <description>Uses SARIF output to detect errors by rule ID.</description>
+    ///             <description>Counts the errors the build reported, from the SARIF file and the binary log (see <see cref="BuildResult.HasError(string)" />).</description>
     ///         </item>
     ///         <item>
     ///             <description>On failure, includes the full process output in the assertion message.</description>
@@ -180,7 +180,7 @@ public static class BuildResultAssertions
     /// <remarks>
     ///     <list type="bullet">
     ///         <item>
-    ///             <description>Uses SARIF output to verify absence of the error.</description>
+    ///             <description>Counts the same errors as <see cref="BuildResult.HasError(string)" />.</description>
     ///         </item>
     ///         <item>
     ///             <description>On failure, includes the full process output in the assertion message.</description>

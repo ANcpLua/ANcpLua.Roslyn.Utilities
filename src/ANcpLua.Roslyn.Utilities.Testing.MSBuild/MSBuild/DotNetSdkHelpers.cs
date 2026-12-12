@@ -50,11 +50,11 @@ public enum NetSdkVersion
 ///     <list type="bullet">
 ///         <item>Downloads SDKs from official Microsoft .NET release channels</item>
 ///         <item>Caches SDKs in <c>%LocalAppData%/ANcpLua/dotnet/{version}</c></item>
-///         <item>Thread-safe with keyed async locking to prevent concurrent downloads of the same version</item>
+///         <item>A keyed async lock within a process and a lock file across processes keep one download per version</item>
 ///         <item>Automatically detects the current runtime identifier for cross-platform support</item>
 ///         <item>Handles both ZIP (Windows) and TAR.GZ (Linux/macOS) archive formats</item>
 ///         <item>Keeps the archive's symbolic links and Unix file modes on Linux and macOS</item>
-///         <item>Extracts a cache folder again when it lacks the completion marker, which heals copies left by earlier releases</item>
+///         <item>A cache folder without the completion marker comes from 5.2.10 or older: on Linux and macOS it is extracted again, which heals the copies whose links those releases dropped; on Windows it is complete and gets the marker</item>
 ///     </list>
 /// </remarks>
 /// <seealso cref="NetSdkVersion" />
@@ -166,20 +166,52 @@ public static class DotNetSdkHelpers
                 return finalDotnetPath;
             }
 
-            // Extract next to the cache folder, so the move below stays on one volume.
-            var tempFolder = finalFolderPath.Parent / $"{latestSdk.Version}.{Guid.NewGuid():N}.tmp";
-
-            var bytes = await s_httpClient.GetByteArrayAsync(file.Address).ConfigureAwait(false);
-            Directory.CreateDirectory(tempFolder);
-            if (Path.GetExtension(file.Name) is ".zip")
+            // The keyed lock covers this process; the lock file covers test processes that run side by side.
+            using (await AcquireCacheLockAsync(finalFolderPath.Parent / $"{latestSdk.Version}.lock").ConfigureAwait(false))
             {
-                using var ms = new MemoryStream(bytes);
+                if (!File.Exists(finalMarkerPath) || !File.Exists(finalDotnetPath))
+                    await InstallAsync(file.Address, Path.GetExtension(file.Name), finalFolderPath, finalDotnetPath,
+                        finalMarkerPath).ConfigureAwait(false);
+            }
+
+            if (!File.Exists(finalDotnetPath))
+                throw new InvalidOperationException($"SDK download failed. Expected dotnet at: {finalDotnetPath}");
+
+            s_values[version] = finalDotnetPath;
+            return finalDotnetPath;
+        }
+    }
+
+    /// <summary>
+    ///     Puts a complete SDK into <paramref name="finalFolderPath" />; the caller holds the cache lock.
+    /// </summary>
+    private static async Task InstallAsync(Uri address, string extension, FullPath finalFolderPath,
+        FullPath finalDotnetPath, FullPath finalMarkerPath)
+    {
+        // A folder without the marker comes from 5.2.10 or older. Those releases extracted to a temporary folder and
+        // moved it here when done, so on Windows, where they unpacked the .zip completely, it is complete; mark it
+        // rather than delete a copy that a build server may still run from. On Linux and macOS their extraction
+        // dropped the tarball's symbolic links and file modes, so the copy is replaced.
+        if (OperatingSystem.IsWindows() && File.Exists(finalDotnetPath))
+        {
+            await File.WriteAllTextAsync(finalMarkerPath, address.ToString()).ConfigureAwait(false);
+            return;
+        }
+
+        // Extract next to the cache folder, so the move below stays on one volume.
+        var tempFolder = finalFolderPath.Parent / $"{finalFolderPath.Name}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            var bytes = await s_httpClient.GetByteArrayAsync(address).ConfigureAwait(false);
+            Directory.CreateDirectory(tempFolder);
+            using var ms = new MemoryStream(bytes);
+            if (extension is ".zip")
+            {
                 using var zip = new ZipArchive(ms);
                 await zip.ExtractToDirectoryAsync(tempFolder, true).ConfigureAwait(false);
             }
             else
             {
-                using var ms = new MemoryStream(bytes);
                 var gz = new GZipStream(ms, CompressionMode.Decompress);
                 await using var gzScope = gz.ConfigureAwait(false);
                 // TarFile keeps the archive's symbolic links and Unix file modes. The SDK tarballs link
@@ -188,28 +220,39 @@ public static class DotNetSdkHelpers
                 await TarFile.ExtractToDirectoryAsync(gz, tempFolder, overwriteFiles: true).ConfigureAwait(false);
             }
 
-            await File.WriteAllTextAsync(tempFolder / CompleteMarkerFileName, file.Address.ToString()).ConfigureAwait(false);
+            await File.WriteAllTextAsync(tempFolder / CompleteMarkerFileName, address.ToString()).ConfigureAwait(false);
 
-            // A cache folder without the marker is an interrupted extraction or comes from 5.2.10 or older,
-            // whose extraction dropped the tarball's symbolic links and file modes; replace it.
             if (Directory.Exists(finalFolderPath))
                 Directory.Delete(finalFolderPath, recursive: true);
+            Directory.Move(tempFolder, finalFolderPath);
+        }
+        finally
+        {
+            // A failed or cancelled extraction leaves no partial SDK behind.
+            if (Directory.Exists(tempFolder))
+                Directory.Delete(tempFolder, recursive: true);
+        }
+    }
 
+    /// <summary>
+    ///     Takes the lock file of one SDK version, waiting while another process holds it (for example while it
+    ///     downloads the same SDK). On Linux and macOS <see cref="FileShare.None" /> is an advisory <c>flock</c>,
+    ///     which every process using this class honours.
+    /// </summary>
+    private static async Task<FileStream> AcquireCacheLockAsync(FullPath lockPath)
+    {
+        lockPath.CreateParentDirectory();
+        var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(30);
+        while (true)
+        {
             try
             {
-                Directory.Move(tempFolder, finalFolderPath);
+                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException) when (File.Exists(finalMarkerPath))
+            catch (IOException) when (DateTime.UtcNow < deadline)
             {
-                // Another process finished the same SDK first.
-                Directory.Delete(tempFolder, recursive: true);
+                await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);
             }
-
-            if (!File.Exists(finalDotnetPath))
-                throw new InvalidOperationException($"SDK download failed. Expected dotnet at: {finalDotnetPath}");
-
-            s_values[version] = finalDotnetPath;
-            return finalDotnetPath;
         }
     }
 

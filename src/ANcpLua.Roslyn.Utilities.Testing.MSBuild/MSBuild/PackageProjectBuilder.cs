@@ -221,7 +221,7 @@ public sealed class PackageProjectBuilder : ProjectBuilder
                            </PropertyGroup>
                            {ToProjectXml(propertiesElement)}
                            {ToProjectXml(packagesElement)}
-                       {ErrorLogPropertyGroup}
+                       {GetErrorLogPropertyGroupXml()}
                            {string.Join('\n', _additionalProjectElements.Select(ToProjectXml))}
                        {GetRecordPropertiesTargetXml()}
                        </Project>

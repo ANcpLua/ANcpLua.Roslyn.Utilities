@@ -69,14 +69,22 @@ public partial class ProjectBuilder : IAsyncDisposable
     protected const string SarifFileName = "BuildOutput.sarif";
 
     /// <summary>
-    ///     The <c>ErrorLog</c> property group of a generated project. It follows the project's own properties, so
-    ///     <c>$(TargetFramework)</c> is set when MSBuild reads it, and it yields to an <c>ErrorLog</c> set before it.
+    ///     Builds the <c>ErrorLog</c> property group of a generated project. It follows the project's own properties, so
+    ///     <c>$(TargetFramework)</c> is set when MSBuild reads it, and it replaces an <c>ErrorLog</c> from
+    ///     <c>Directory.Build.props</c> or an SDK's props, whose file the loader would not find. An <c>ErrorLog</c> set
+    ///     with <see cref="WithProperty" /> is kept, and then the group is left out.
     /// </summary>
-    internal const string ErrorLogPropertyGroup = """
-                                                   <PropertyGroup>
-                                                       <ErrorLog Condition="'$(ErrorLog)' == ''">BuildOutput.$(TargetFramework).sarif,version=2.1</ErrorLog>
-                                                   </PropertyGroup>
-                                                   """;
+    /// <returns>The property group, or <see cref="string.Empty" /> when the caller set <c>ErrorLog</c>.</returns>
+    internal string GetErrorLogPropertyGroupXml()
+    {
+        return Properties.Any(static p => string.Equals(p.Key, "ErrorLog", StringComparison.OrdinalIgnoreCase))
+            ? string.Empty
+            : """
+              <PropertyGroup>
+                  <ErrorLog>BuildOutput.$(TargetFramework).sarif,version=2.1</ErrorLog>
+              </PropertyGroup>
+              """;
+    }
 
     /// <summary>
     ///     Creates a new <see cref="ProjectBuilder" /> with an isolated temporary directory.

@@ -75,7 +75,7 @@ public partial class ProjectBuilder
             UseShellExecute = false
         };
         psi.ArgumentList.Add(command);
-        var generatesBinlog = command is "build" or "run" or "test" or "pack" or "publish" or "restore" or "msbuild";
+        var generatesBinlog = command is "build" or "run" or "test" or "pack" or "publish" or "restore" or "msbuild" or "clean";
         var binlogPath = Directory.FullPath / $"msbuild-{Guid.NewGuid():N}.binlog";
         if (generatesBinlog)
             psi.ArgumentList.Add($"-bl:{binlogPath}");

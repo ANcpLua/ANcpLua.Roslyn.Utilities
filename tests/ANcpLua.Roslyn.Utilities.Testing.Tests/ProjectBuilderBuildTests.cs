@@ -116,6 +116,43 @@ public sealed class ProjectBuilderBuildTests
         result.GetWarnings().Count(w => w.RuleId == "CS0168").Should().Be(1);
     }
 
+    // The compiler task's own errors never reach the SARIF file, which the compiler writes.
+    [Fact]
+    public async Task CompilerTaskError_IsReported()
+    {
+        await using var project = new ProjectBuilder();
+        project.WithDotnetSdkVersion(NetSdkVersion.Ambient);
+
+        var result = await project.WithTargetFramework(Tfm.Net110).WithOutputType(Val.Library)
+            .WithProperty("CscToolPath", Path.Combine(project.RootFolder, "no-such-directory"))
+            .AddSource("A.cs", UnusedVariable)
+            .BuildAsync(BuildArguments);
+
+        result.ShouldFail().ShouldHaveError("MSB6004");
+        result.HasError().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ErrorLogFromDirectoryBuildProps_DoesNotHideCompilerWarnings()
+    {
+        await using var project = new ProjectBuilder();
+        project.WithDotnetSdkVersion(NetSdkVersion.Ambient);
+
+        var result = await project.WithTargetFramework(Tfm.Net110).WithOutputType(Val.Library)
+            .WithDirectoryBuildProps("""
+                                     <Project>
+                                       <PropertyGroup>
+                                         <ErrorLog>custom.sarif,version=2.1</ErrorLog>
+                                       </PropertyGroup>
+                                     </Project>
+                                     """)
+            .AddSource("A.cs", UnusedVariable)
+            .BuildAsync(BuildArguments);
+
+        result.ShouldSucceed().ShouldHaveWarning("CS0168");
+        File.Exists(project.RootFolder / "BuildOutput.net11.0.sarif").Should().BeTrue();
+    }
+
     [Fact]
     public async Task RecordedProperties_KeepSemicolonsAndLineBreaks()
     {
