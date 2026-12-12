@@ -117,7 +117,9 @@ public static class DotNetSdkHelpers
     ///         to download the appropriate platform-specific archive.
     ///     </para>
     ///     <para>
-    ///         Cache location: <c>{LocalApplicationData}/ANcpLua/dotnet/{sdkVersion}</c>
+    ///         Cache location: <c>{LocalApplicationData}/ANcpLua/dotnet/{sdkVersion}</c>. On macOS that is
+    ///         <c>~/Library/Application Support/ANcpLua/dotnet</c>, and setting <c>HOME</c> does not move it (measured
+    ///         2026-12-12): to test against an empty cache, move that folder aside instead.
     ///     </para>
     /// </remarks>
     /// <exception cref="NotSupportedException">

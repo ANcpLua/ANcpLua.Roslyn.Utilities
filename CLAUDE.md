@@ -2,9 +2,9 @@
 
 This is the repository's single policy + navigation file for AI agents and
 contributors. Keep findings in issues,
-PRs, and tests, not in this document. Downstream: `ANcpLua.Analyzers` bundles this repo's assembly and
-other ANcpLua repositories reference its packages, so a broken restore or a signature change here
-reaches them.
+PRs, and tests, not in this document. Downstream: other ANcpLua repositories reference its packages, so
+a broken restore or a signature change here reaches them. `ANcpLua.Analyzers`, which bundled this repo's
+assembly, counts as archived since 2026-12-12 (Ward replaced it and does not depend on this repo).
 
 ## Release versions
 
@@ -28,7 +28,7 @@ bumped by hand for each release.
 ## Nearby repos
 
 - [ANcpLua.NET.Sdk](https://github.com/ANcpLua/ANcpLua.NET.Sdk): shared SDK/version truth for the ANcpLua repos.
-- [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers): analyzer consumer of the source-only utilities.
+- [Ward](https://github.com/ANcpLua/Ward): the analyzer package of the ANcpLua repositories since 2026-12-12; it does not reference this repo. [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers), the earlier consumer of the source-only utilities, counts as archived.
 - [ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents): agent workflow and test helpers, archived on 2026-12-10 (its packages stay on NuGet); do not describe this repo as the MAF runtime home.
 
 ## Purpose
@@ -174,7 +174,7 @@ fails with the fix in its message when `VERSION` is below the highest release or
 belongs to another commit. A new package ID needs its own NuGet trusted-publisher policy. A manual
 `dotnet nuget push` would skip the gate and the tag, so packages leave through the workflow only.
 To see what a push shipped, read the run's notice ("Published X.Y.Z from …" or "Nothing to
-publish"; `gh run list --commit <sha> --workflow nuget-publish.yml`), or `git tag --contains <sha>`
+publish"; `gh run list --commit "$(git rev-parse <sha>)" --workflow nuget-publish.yml`; a short SHA matches no run, measured 2026-12-12), or `git tag --contains <sha>`
 for the first release that carries the commit. nuget.org's flat-container index lists a new version
 some minutes after the push (ANcpLua.NET.Sdk 5.1.1 was not listed ten minutes after, 2026-12-10). A
 cancelled run on `main` is one that a newer push replaced, not a failure.

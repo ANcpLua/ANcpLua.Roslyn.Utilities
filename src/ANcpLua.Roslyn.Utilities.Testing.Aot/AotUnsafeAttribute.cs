@@ -14,8 +14,10 @@ namespace ANcpLua.Roslyn.Utilities.Testing.Aot;
 ///         This attribute serves multiple purposes:
 ///         <list type="bullet">
 ///             <item>Documents the design decision that this code requires JIT compilation</item>
-///             <item>Prevents <c>[AotSafe]</c> code from calling this code (AL1404)</item>
-///             <item>Analyzer AL1405 warns if this attribute is applied unnecessarily</item>
+///             <item>
+///                 Tells readers that <c>[AotSafe]</c> code must not call this code (ANcpLua.Analyzers checked that as
+///                 AL1404, and an unneeded attribute as AL1405, until it counted as archived on 2026-12-12)
+///             </item>
 ///         </list>
 ///     </para>
 ///     <para>

@@ -99,7 +99,7 @@ Agent test doubles (`FakeChatClient`, `FakeReplayAgent`, `ActivityCollector`), t
 
 ### Analyzer authoring
 
-Reusable infrastructure for writing analyzers and code fixes — concrete rules (e.g. `AL1313`) intentionally ship in [`ANcpLua.Analyzers`](https://github.com/ANcpLua/ANcpLua.Analyzers).
+Reusable infrastructure for writing analyzers and code fixes. Concrete rules ship elsewhere: the ANcpLua repositories use [Ward](https://github.com/ANcpLua/Ward) (`ANcpLua.Ward`, rules for mistakes coding agents make) since 2026-12-12; [`ANcpLua.Analyzers`](https://github.com/ANcpLua/ANcpLua.Analyzers) counts as archived.
 
 - **`DiagnosticAnalyzerBase`** — convention base class
 - **`DiagnosticCategories`** / **`DiagnosticSeverities`** — category/severity constants
@@ -207,7 +207,8 @@ This repo also ships **`ANcpLua.Analyzers.AotReflection`** — an incremental so
 ## Related
 
 - **[ANcpLua.NET.Sdk](https://github.com/ANcpLua/ANcpLua.NET.Sdk)** — opinionated .NET SDK wrapper built on the same conventions
-- **[ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers)** — the author's analyzer catalogue, built on these utilities
+- **[Ward](https://github.com/ANcpLua/Ward)** — rules for mistakes coding agents make, and the `ward` command that gives each rule's fix
+- **[ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers)** — the earlier analyzer catalogue built on these utilities; counts as archived since 2026-12-12
 - **[ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents)** — agent test doubles, MAF conformance, workflow fixtures (archived 2026-12-10; its packages stay on NuGet)
 
 ## License

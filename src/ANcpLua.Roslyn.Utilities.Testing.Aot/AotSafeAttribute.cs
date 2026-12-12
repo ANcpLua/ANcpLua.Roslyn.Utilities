@@ -4,8 +4,8 @@ namespace ANcpLua.Roslyn.Utilities.Testing.Aot;
 
 /// <summary>
 ///     Marks code as verified AOT-compatible.
-///     The analyzer AL1403 verifies that this attribute is only applied to code with no
-///     RequiresDynamicCodeAttribute violations.
+///     Apply it only to code with no RequiresDynamicCodeAttribute violations (ANcpLua.Analyzers checked that as
+///     AL1403 until it counted as archived on 2026-12-12; Ward does not carry the rule).
 ///     Marked code must not use runtime code generation such as:
 ///     - Expression.Compile()
 ///     - System.Reflection.Emit.DynamicMethod
