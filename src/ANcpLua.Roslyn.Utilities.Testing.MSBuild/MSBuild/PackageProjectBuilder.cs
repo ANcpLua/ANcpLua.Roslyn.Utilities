@@ -219,10 +219,10 @@ public sealed class PackageProjectBuilder : ProjectBuilder
                                {defaultOutputType}
                                <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
                            </PropertyGroup>
-                           {propertiesElement}
-                           {packagesElement}
+                           {ToProjectXml(propertiesElement)}
+                           {ToProjectXml(packagesElement)}
                        {ErrorLogPropertyGroup}
-                           {string.Join('\n', _additionalProjectElements.Select(static e => e.ToString()))}
+                           {string.Join('\n', _additionalProjectElements.Select(ToProjectXml))}
                        {GetRecordPropertiesTargetXml()}
                        </Project>
                        """;

@@ -151,9 +151,11 @@ public static class DotNetSdkHelpers
             var latestSdk = latestRelease.Sdks.MaxBy(static sdk => sdk.Version)
                             ?? throw new InvalidOperationException($"No SDK found for .NET {versionString}");
 
+            // Windows is offered as .zip and as .tar.gz (11.0.101); Linux and macOS as .tar.gz only.
             var runtimeIdentifier = RuntimeInformation.RuntimeIdentifier;
+            var archiveExtension = OperatingSystem.IsWindows() ? ".zip" : ".gz";
             var file = latestSdk.Files.Single(file =>
-                file.Rid == runtimeIdentifier && Path.GetExtension(file.Name) is ".zip" or ".gz");
+                file.Rid == runtimeIdentifier && Path.GetExtension(file.Name) == archiveExtension);
             var finalFolderPath = FullPath.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) / "ANcpLua" /
                                   "dotnet" / latestSdk.Version.ToString();
             var finalDotnetPath = finalFolderPath / (OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");

@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
 using Meziantou.Framework;
 
 namespace ANcpLua.Roslyn.Utilities.Testing.MSBuild;
@@ -258,6 +261,29 @@ public partial class ProjectBuilder : IAsyncDisposable
     public string? GetGitHubStepSummaryContent()
     {
         return File.Exists(GithubStepSummaryFile) ? File.ReadAllText(GithubStepSummaryFile) : null;
+    }
+
+    /// <summary>
+    ///     Writes an element of a generated project file. Line breaks inside values are written as character
+    ///     references, so a value reaches MSBuild with the line breaks it was given on every platform;
+    ///     <see cref="XNode.ToString()" /> turns <c>\n</c> into <c>\r\n</c> on Windows.
+    /// </summary>
+    /// <param name="element">The element to write.</param>
+    /// <returns>The element's XML.</returns>
+    internal static string ToProjectXml(XElement element)
+    {
+        var settings = new XmlWriterSettings
+        {
+            OmitXmlDeclaration = true,
+            Indent = true,
+            NewLineHandling = NewLineHandling.Entitize,
+            ConformanceLevel = ConformanceLevel.Fragment
+        };
+        using var text = new StringWriter(CultureInfo.InvariantCulture);
+        using (var writer = XmlWriter.Create(text, settings))
+            element.WriteTo(writer);
+
+        return text.ToString();
     }
 
     /// <summary>

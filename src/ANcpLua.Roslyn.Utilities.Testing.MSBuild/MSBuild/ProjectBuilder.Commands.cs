@@ -200,8 +200,8 @@ public partial class ProjectBuilder
         // gets its own file; BuildResult merges them on read.
         var content = $"""
                        <Project Sdk="{RootSdk}">
-                           {propertiesElement}
-                           {packagesElement}
+                           {ToProjectXml(propertiesElement)}
+                           {ToProjectXml(packagesElement)}
                        {ErrorLogPropertyGroup}
                        {GetRecordPropertiesTargetXml()}
                        </Project>
