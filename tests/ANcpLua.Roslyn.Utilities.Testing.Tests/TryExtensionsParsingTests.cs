@@ -16,8 +16,8 @@ public sealed class TryExtensionsParsingTests
 
         try
         {
-            CultureInfo.CurrentCulture = new CultureInfo("fr-FR");
-            CultureInfo.CurrentUICulture = new CultureInfo("fr-FR");
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
 
             "1.5".TryParseDouble().Should().Be(1.5);
             "1,5".TryParseDouble().Should().BeNull();
@@ -37,8 +37,8 @@ public sealed class TryExtensionsParsingTests
 
         try
         {
-            CultureInfo.CurrentCulture = new CultureInfo("fr-FR");
-            CultureInfo.CurrentUICulture = new CultureInfo("fr-FR");
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
 
             "12/31/2026".TryParseDateTime().Should().Be(new DateTime(2026, 12, 31));
 

@@ -138,6 +138,8 @@ defaults, `LangVersion`, `Nullable`, `ImplicitUsings`, `GenerateDocumentationFil
 errors in CI and Release builds, each only where a project leaves it empty. Since 6.1 (2026-12-12) it also
 installs ANcpLua.Ward (WD rules for mistakes coding agents make; `dotnet ward explain <ID>`, or
 `dnx -y ANcpLua.Ward.Cli explain <ID>` without the tool, prints a rule's fix); `<Ward>off</Ward>` turns it off.
+Since 6.2 (2026-12-13) it adds its banned-API list again (RS0030, Microsoft.CodeAnalysis.BannedApiAnalyzers, which
+the SDK ships), so tests take a culture from `CultureInfo.GetCultureInfo`, not `new CultureInfo(name)`.
 Until 6.0 it came in as a `GlobalPackageReference` that brought the rule set only. The set's spec is `docs/specs/shared-rule-set.md` in
 `ANcpLua/ANcpLua.NET.Sdk`. Before 2026-12-10 the rule files came from a sibling checkout of that
 repository, which CI did not have, so a laptop and CI built under different rules.
