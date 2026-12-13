@@ -1,7 +1,11 @@
 <Project>
 
     <PropertyGroup Label="Roslyn">
+        <!-- renovate: datasource=nuget depName=System.Security.Cryptography.Pkcs -->
         <SystemSecurityCryptographyPkcsVersion>11.0.1</SystemSecurityCryptographyPkcsVersion>
+        <!-- No renovate comment, on purpose: a generator or analyzer that references a newer Microsoft.CodeAnalysis
+             than the compiler in the consumer's SDK does not load (CS9057). These two follow the compiler of the
+             global.json SDK (11.0.101 ships 5.12.0, read 2026-12-12) and rise with it, not with nuget.org. -->
         <RoslynVersion>5.12.0</RoslynVersion>
         <RoslynAnalyzersVersion>5.12.0</RoslynAnalyzersVersion>
     </PropertyGroup>
@@ -11,6 +15,7 @@
          Used by: Roslyn.Utilities.Testing, Analyzers.Tests
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Analyzer Testing">
+        <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzer.Testing -->
         <AnalyzerTestingVersion>1.1.4</AnalyzerTestingVersion>
     </PropertyGroup>
 
@@ -19,6 +24,7 @@
          Used by: Roslyn.Utilities.Testing, Analyzers.Tests
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Reference Assemblies">
+        <!-- renovate: datasource=nuget depName=Basic.Reference.Assemblies.Net110 -->
         <BasicReferenceAssembliesVersion>1.8.15</BasicReferenceAssembliesVersion>
     </PropertyGroup>
 
@@ -27,8 +33,11 @@
          Used by: Roslyn.Utilities.Testing, Roslyn.Utilities.Testing.MSBuild
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Meziantou">
+        <!-- renovate: datasource=nuget depName=Meziantou.Framework.FullPath -->
         <MeziantouFullPathVersion>3.0.21</MeziantouFullPathVersion>
+        <!-- renovate: datasource=nuget depName=Meziantou.Framework.TemporaryDirectory -->
         <MeziantouTemporaryDirectoryVersion>3.0.21</MeziantouTemporaryDirectoryVersion>
+        <!-- renovate: datasource=nuget depName=Meziantou.Framework.Threading -->
         <MeziantouThreadingVersion>3.1.10</MeziantouThreadingVersion>
     </PropertyGroup>
 
@@ -37,11 +46,17 @@
          Used by: SDK, Roslyn.Utilities.Testing, Analyzers.Tests
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Testing">
+        <!-- renovate: datasource=nuget depName=xunit.v3 -->
         <XunitV3Version>4.0.4</XunitV3Version>
+        <!-- renovate: datasource=nuget depName=NUnit -->
         <NUnitVersion>5.0.0</NUnitVersion>
+        <!-- renovate: datasource=nuget depName=TUnit.Core -->
         <TUnitCoreVersion>1.92.1</TUnitCoreVersion>
+        <!-- renovate: datasource=nuget depName=bunit -->
         <BunitVersion>2.15.2</BunitVersion>
+        <!-- renovate: datasource=nuget depName=AngleSharp -->
         <AngleSharpVersion>1.11.1</AngleSharpVersion>
+        <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
         <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
     </PropertyGroup>
 
@@ -51,9 +66,13 @@
          (Diagnostics.Testing, Telemetry.Abstractions), Testing.Xunit/NUnit/TUnit (Mvc.Testing)
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Microsoft.Extensions">
+        <!-- renovate: datasource=nuget depName=Microsoft.Extensions.Telemetry.Abstractions -->
         <MicrosoftExtensionsVersion>11.1.0</MicrosoftExtensionsVersion>
+        <!-- renovate: datasource=nuget depName=Microsoft.AspNetCore.Mvc.Testing -->
         <AspNetCoreVersion>11.0.1</AspNetCoreVersion>
+        <!-- renovate: datasource=nuget depName=Microsoft.Bcl.HashCode -->
         <BclHashCodeVersion>6.0.0</BclHashCodeVersion>
+        <!-- renovate: datasource=nuget depName=System.Threading.Channels -->
         <SystemThreadingChannelsVersion>11.0.1</SystemThreadingChannelsVersion>
     </PropertyGroup>
 
@@ -62,7 +81,9 @@
          Used by: Roslyn.Utilities.Testing.MSBuild
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Build Tools">
+        <!-- renovate: datasource=nuget depName=MSBuild.StructuredLogger -->
         <MSBuildStructuredLoggerVersion>2.3.269</MSBuildStructuredLoggerVersion>
+        <!-- renovate: datasource=nuget depName=Microsoft.Deployment.DotNet.Releases -->
         <MicrosoftDeploymentDotNetReleasesVersion>1.0.2</MicrosoftDeploymentDotNetReleasesVersion>
     </PropertyGroup>
 </Project>
