@@ -4,7 +4,7 @@ This is the repository's single policy + navigation file for AI agents and
 contributors. Keep findings in issues,
 PRs, and tests, not in this document. Downstream: other ANcpLua repositories reference its packages, so
 a broken restore or a signature change here reaches them. `ANcpLua.Analyzers`, which bundled this repo's
-assembly, counts as archived since 2026-12-12 (Ward replaced it and does not depend on this repo).
+assembly, is archived on GitHub since 2026-12-15 (Ward replaced it and does not depend on this repo).
 
 ## Release versions
 
@@ -28,7 +28,7 @@ bumped by hand for each release.
 ## Nearby repos
 
 - [ANcpLua.NET.Sdk](https://github.com/ANcpLua/ANcpLua.NET.Sdk): shared SDK/version truth for the ANcpLua repos.
-- [Ward](https://github.com/ANcpLua/Ward): the analyzer package of the ANcpLua repositories since 2026-12-12; it does not reference this repo. [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers), the earlier consumer of the source-only utilities, counts as archived.
+- [Ward](https://github.com/ANcpLua/Ward): the analyzer package of the ANcpLua repositories since 2026-12-12; it does not reference this repo. [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers), the earlier consumer of the source-only utilities, is archived.
 - [ANcpLua.Agents](https://github.com/ANcpLua/ANcpLua.Agents): agent workflow and test helpers, archived on 2026-12-10 (its packages stay on NuGet); do not describe this repo as the MAF runtime home.
 
 ## Purpose
