@@ -117,4 +117,31 @@ public static class GeneratorTestHelper
 public sealed record GeneratorRunResult(
     GeneratorDriverRunResult RunResult,
     Compilation OutputCompilation,
-    ImmutableArray<Diagnostic> Diagnostics);
+    ImmutableArray<Diagnostic> Diagnostics)
+{
+    /// <inheritdoc />
+    public bool Equals(GeneratorRunResult? other) =>
+        other is not null &&
+        EqualityComparer<GeneratorDriverRunResult>.Default.Equals(RunResult, other.RunResult) &&
+        EqualityComparer<Compilation>.Default.Equals(OutputCompilation, other.OutputCompilation) &&
+        (Diagnostics.IsDefault
+            ? other.Diagnostics.IsDefault
+            : !other.Diagnostics.IsDefault && Diagnostics.SequenceEqual(other.Diagnostics));
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(RunResult);
+        hash.Add(OutputCompilation);
+        if (!Diagnostics.IsDefault)
+        {
+            foreach (var diagnostic in Diagnostics)
+            {
+                hash.Add(diagnostic);
+            }
+        }
+
+        return hash.ToHashCode();
+    }
+}
