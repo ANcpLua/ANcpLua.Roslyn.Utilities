@@ -55,7 +55,7 @@
         <!-- renovate: datasource=nuget depName=bunit -->
         <BunitVersion>2.15.2</BunitVersion>
         <!-- renovate: datasource=nuget depName=AngleSharp -->
-        <AngleSharpVersion>1.11.2</AngleSharpVersion>
+        <AngleSharpVersion>1.11.3</AngleSharpVersion>
         <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
         <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
     </PropertyGroup>
