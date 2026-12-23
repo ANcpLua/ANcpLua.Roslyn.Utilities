@@ -82,7 +82,7 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Build Tools">
         <!-- renovate: datasource=nuget depName=MSBuild.StructuredLogger -->
-        <MSBuildStructuredLoggerVersion>2.3.269</MSBuildStructuredLoggerVersion>
+        <MSBuildStructuredLoggerVersion>2.3.285</MSBuildStructuredLoggerVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.Deployment.DotNet.Releases -->
         <MicrosoftDeploymentDotNetReleasesVersion>1.0.2</MicrosoftDeploymentDotNetReleasesVersion>
     </PropertyGroup>
