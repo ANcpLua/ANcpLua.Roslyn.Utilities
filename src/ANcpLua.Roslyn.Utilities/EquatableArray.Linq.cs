@@ -310,7 +310,7 @@ internal
     {
         var span = array.AsSpan();
         for (var i = 0; i < span.Length; i++)
-            if (span[i].Equals(item))
+            if (EqualityComparer<T>.Default.Equals(span[i], item))
                 return true;
 
         return false;

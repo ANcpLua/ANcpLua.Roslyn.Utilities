@@ -14,25 +14,37 @@ internal static class MirrorOutputGenerator
         sb.AppendLine(GeneratedCodeHelpers.NullableEnable);
         sb.AppendLine();
 
-        if (!string.IsNullOrEmpty(model.MarkerNamespace))
+        var decl = model.MarkerDeclaration;
+        if (!decl.IsNested && decl.GenericParameterClause is null)
         {
-            sb.AppendLine($"namespace {model.MarkerNamespace};");
-            sb.AppendLine();
-        }
+            if (!string.IsNullOrEmpty(decl.Namespace))
+            {
+                sb.AppendLine($"namespace {decl.Namespace};");
+                sb.AppendLine();
+            }
 
-        sb.AppendLine($"partial {model.MarkerKeyword} {model.MarkerName}");
-        using (sb.BeginBlock())
+            sb.AppendLine($"partial {decl.Keyword} {decl.DisplayName}");
+            using (sb.BeginBlock())
+                EmitBody(sb, model);
+        }
+        else
         {
-            EmitEnum(sb, model);
-            sb.AppendLine();
-            EmitToKind(sb, model);
-            sb.AppendLine();
-            EmitToStruct(sb, model);
-            sb.AppendLine();
-            EmitKnownValues(sb, model);
+            using (decl.BeginDeclaration(sb))
+                EmitBody(sb, model);
         }
 
         return new FileWithName(GetHintName(model), sb.ToString());
+    }
+
+    private static void EmitBody(IndentedStringBuilder sb, MirrorModel model)
+    {
+        EmitEnum(sb, model);
+        sb.AppendLine();
+        EmitToKind(sb, model);
+        sb.AppendLine();
+        EmitToStruct(sb, model);
+        sb.AppendLine();
+        EmitKnownValues(sb, model);
     }
 
     private static void EmitEnum(IndentedStringBuilder sb, MirrorModel model)
@@ -42,8 +54,16 @@ internal static class MirrorOutputGenerator
         using (sb.BeginBlock())
         {
             sb.AppendLine($"{UnknownMember} = 0,");
+            var nextValue = 1;
             for (var i = 0; i < model.KnownMembers.Length; i++)
-                sb.AppendLine($"{model.KnownMembers[i]} = {i + 1},");
+            {
+                var name = model.KnownMembers[i];
+                if (string.Equals(name, UnknownMember, StringComparison.Ordinal))
+                    continue;
+
+                sb.AppendLine($"{EscapeIdentifier(name)} = {nextValue.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                nextValue++;
+            }
         }
     }
 
@@ -54,7 +74,14 @@ internal static class MirrorOutputGenerator
         using (sb.BeginBlock())
         {
             foreach (var name in model.KnownMembers)
-                sb.AppendLine($"if (value == {model.TargetFullyQualified}.{name}) return Kind.{name};");
+            {
+                var escaped = EscapeIdentifier(name);
+                var condition = model.TargetHasEqualityOperator
+                    ? $"value == {model.TargetFullyQualified}.{escaped}"
+                    : $"value.Equals({model.TargetFullyQualified}.{escaped})";
+                sb.AppendLine($"if ({condition}) return Kind.{escaped};");
+            }
+
             sb.AppendLine($"return Kind.{UnknownMember};");
         }
     }
@@ -66,7 +93,11 @@ internal static class MirrorOutputGenerator
         using (sb.BeginBlock())
         {
             foreach (var name in model.KnownMembers)
-                sb.AppendLine($"if (kind == Kind.{name}) return {model.TargetFullyQualified}.{name};");
+            {
+                var escaped = EscapeIdentifier(name);
+                sb.AppendLine($"if (kind == Kind.{escaped}) return {model.TargetFullyQualified}.{escaped};");
+            }
+
             sb.AppendLine("return default;");
         }
     }
@@ -75,14 +106,20 @@ internal static class MirrorOutputGenerator
     {
         var values = model.KnownMembers.Length is 0
             ? string.Empty
-            : string.Join(", ", model.KnownMembers.Select(n => $"{model.TargetFullyQualified}.{n}"));
+            : string.Join(", ", model.KnownMembers.Select(n => $"{model.TargetFullyQualified}.{EscapeIdentifier(n)}"));
 
         sb.AppendLine($"/// <summary>All public static known values of {model.TargetSimpleName}, in alphabetical declaration order.</summary>");
         sb.AppendLine($"public static global::System.Collections.Generic.IReadOnlyList<{model.TargetFullyQualified}> KnownValues {{ get; }} = new {model.TargetFullyQualified}[] {{ {values} }};");
     }
 
-    private static string GetHintName(MirrorModel model) =>
-        string.IsNullOrEmpty(model.MarkerNamespace)
-            ? $"{model.MarkerName}.ExtensibleEnumMirror.g.cs"
-            : $"{model.MarkerNamespace}.{model.MarkerName}.ExtensibleEnumMirror.g.cs";
+    private static string EscapeIdentifier(string name) =>
+        SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ? "@" + name : name;
+
+    private static string GetHintName(MirrorModel model)
+    {
+        var baseHint = model.MarkerDeclaration.GetHintName();
+        return baseHint.EndsWith(".g.cs", StringComparison.Ordinal)
+            ? baseHint.Substring(0, baseHint.Length - 5) + ".ExtensibleEnumMirror.g.cs"
+            : baseHint + ".ExtensibleEnumMirror.g.cs";
+    }
 }

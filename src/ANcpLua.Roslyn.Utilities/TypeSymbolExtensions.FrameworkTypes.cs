@@ -19,7 +19,7 @@ internal
     /// <returns><c>true</c> if the symbol matches.</returns>
     private static bool HasMetadataIdentity(this INamedTypeSymbol symbol, string metadataNamespace, string metadataTypeName)
     {
-        if (symbol.Name != metadataTypeName)
+        if (symbol.ContainingType is not null || symbol.Name != metadataTypeName)
             return false;
 
         return metadataNamespace == symbol.ContainingNamespace.GetMetadataName();
@@ -34,7 +34,7 @@ internal
     /// <seealso cref="GetElementType" />
     public static bool IsSpanType([NotNullWhen(true)] this ITypeSymbol? symbol)
     {
-        return symbol is INamedTypeSymbol named &&
+        return symbol is INamedTypeSymbol { TypeArguments.Length: 1 } named &&
                (named.HasMetadataIdentity("System", "Span") || named.HasMetadataIdentity("System", "ReadOnlySpan"));
     }
 
@@ -47,7 +47,7 @@ internal
     /// <seealso cref="GetElementType" />
     public static bool IsMemoryType([NotNullWhen(true)] this ITypeSymbol? symbol)
     {
-        return symbol is INamedTypeSymbol named &&
+        return symbol is INamedTypeSymbol { TypeArguments.Length: 1 } named &&
                (named.HasMetadataIdentity("System", "Memory") ||
                 named.HasMetadataIdentity("System", "ReadOnlyMemory"));
     }
@@ -62,7 +62,7 @@ internal
     /// </remarks>
     public static bool IsTaskType([NotNullWhen(true)] this ITypeSymbol? symbol)
     {
-        return symbol is INamedTypeSymbol named &&
+        return symbol is INamedTypeSymbol { TypeArguments.Length: 0 or 1 } named &&
                (named.HasMetadataIdentity("System.Threading.Tasks", "Task") ||
                 named.HasMetadataIdentity("System.Threading.Tasks", "ValueTask"));
     }

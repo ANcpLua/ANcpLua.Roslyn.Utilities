@@ -127,8 +127,6 @@ internal
     /// </summary>
     public static bool IsAsyncReturnType(IMethodSymbol method)
     {
-        var returnTypeName = method.ReturnType.ToDisplayString();
-        return returnTypeName.StartsWithOrdinal("System.Threading.Tasks.Task") ||
-               returnTypeName.StartsWithOrdinal("System.Threading.Tasks.ValueTask");
+        return method.ReturnType.IsTaskType();
     }
 }

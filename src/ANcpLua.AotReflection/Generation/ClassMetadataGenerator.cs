@@ -91,7 +91,7 @@ internal static class ClassMetadataGenerator
         sb.BeginBlock();
 
         if (type.Properties.IsEmpty ||
-            !type.Properties.Any(static property => property.HasSetter && !property.IsInitOnly))
+            !type.Properties.Any(property => property.HasSetter && !property.IsInitOnly && (!type.IsValueType || property.IsStatic)))
         {
             sb.AppendLine(
                 "throw new global::System.ArgumentException(\"No writable properties available.\", nameof(name));");
@@ -104,7 +104,7 @@ internal static class ClassMetadataGenerator
 
         foreach (var property in type.Properties)
         {
-            if (!property.HasSetter || property.IsInitOnly) continue;
+            if (!property.HasSetter || property.IsInitOnly || (type.IsValueType && !property.IsStatic)) continue;
 
             var target = property.IsStatic
                 ? $"{property.ContainingTypeFullyQualified}.{property.Name}"

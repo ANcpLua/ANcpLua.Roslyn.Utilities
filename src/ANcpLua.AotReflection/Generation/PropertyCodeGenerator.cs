@@ -29,7 +29,7 @@ internal static class PropertyCodeGenerator
             sb.AppendLine($"IsNullable = {GenerationHelpers.BooleanLiteral(property.IsNullable)},");
 
             sb.AppendLine($"Getter = {GetGetterExpression(property)},");
-            sb.AppendLine($"Setter = {GetSetterExpression(property)}");
+            sb.AppendLine($"Setter = {GetSetterExpression(property, type.IsValueType)}");
 
             sb.EndBlock("},");
         }
@@ -46,9 +46,10 @@ internal static class PropertyCodeGenerator
             : $"obj => (({property.ContainingTypeFullyQualified})obj!).{property.Name}";
     }
 
-    private static string GetSetterExpression(PropertyModel property)
+    private static string GetSetterExpression(PropertyModel property, bool isValueType)
     {
-        if (!property.HasSetter || property.IsInitOnly) return "null";
+        // Mutating an unboxed copy of a value type fails to compile (CS0445) and cannot update the caller's struct.
+        if (!property.HasSetter || property.IsInitOnly || (isValueType && !property.IsStatic)) return "null";
 
         var castValue = $"({property.TypeFullyQualified})value!";
 

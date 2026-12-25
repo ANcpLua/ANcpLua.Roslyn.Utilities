@@ -12,13 +12,14 @@ internal static class MirrorExtractor
 
         if (context.TargetSymbol is not INamedTypeSymbol marker ||
             context.TargetNode is not TypeDeclarationSyntax markerSyntax ||
-            markerSyntax is not (ClassDeclarationSyntax or StructDeclarationSyntax))
+            markerSyntax is not (ClassDeclarationSyntax or StructDeclarationSyntax or RecordDeclarationSyntax))
             return DiagnosticFlow.Fail<MirrorModel>(DiagnosticInfo.Create(
                 DiagnosticDescriptors.MarkerMustBePartial,
                 context.TargetNode,
                 context.TargetSymbol?.Name ?? "<unknown>"));
 
-        if (!markerSyntax.Modifiers.Any(SyntaxKind.PartialKeyword))
+        var markerDeclaration = TypeDeclarationInfo.From(marker);
+        if (!markerDeclaration.IsFullyPartial)
             return DiagnosticFlow.Fail<MirrorModel>(DiagnosticInfo.Create(
                 DiagnosticDescriptors.MarkerMustBePartial,
                 markerSyntax,
@@ -50,17 +51,19 @@ internal static class MirrorExtractor
             .ToArray()
             .ToEquatableArray();
 
-        var keyword = markerSyntax is StructDeclarationSyntax ? "struct" : "class";
-        var ns = marker.ContainingNamespace.IsGlobalNamespace
-            ? string.Empty
-            : marker.ContainingNamespace.ToDisplayString();
+        var hasEqualityOperator = target.GetMembers("op_Equality")
+            .OfType<IMethodSymbol>()
+            .Any(m => m.IsStatic
+                      && m.DeclaredAccessibility == Accessibility.Public
+                      && m.Parameters.Length == 2
+                      && SymbolEqualityComparer.Default.Equals(m.Parameters[0].Type, target)
+                      && SymbolEqualityComparer.Default.Equals(m.Parameters[1].Type, target));
 
         return DiagnosticFlow.Ok(new MirrorModel(
-            ns,
-            marker.Name,
-            keyword,
+            markerDeclaration,
             target.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             target.Name,
+            hasEqualityOperator,
             knownMembers));
     }
 
@@ -73,8 +76,9 @@ internal static class MirrorExtractor
         foreach (var iface in target.AllInterfaces)
         {
             if (!iface.IsGenericType) continue;
+            if (iface.ContainingType is not null) continue;
             if (iface.Name != "IEquatable") continue;
-            if (iface.ContainingNamespace?.ToDisplayString() != "System") continue;
+            if (iface.ContainingNamespace.GetMetadataName() != "System") continue;
             if (iface.TypeArguments.Length != 1) continue;
             if (SymbolEqualityComparer.Default.Equals(iface.TypeArguments[0], target))
                 return true;

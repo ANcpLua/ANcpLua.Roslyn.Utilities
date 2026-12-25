@@ -80,6 +80,7 @@ internal static class TypeExtractor
                     symbol.IsStatic,
                     symbol.IsSealed,
                     symbol.IsAbstract,
+                    symbol.IsValueType,
                     baseType,
                     interfaces,
                     declarations,

@@ -172,4 +172,50 @@ public sealed class ExtensibleEnumMirrorGeneratorTests
 
         result.RunResult.Diagnostics.Should().BeEmpty();
     }
+
+    [Fact]
+    public void Compiles_For_Nested_Generic_Record_And_Unknown_Or_NoOperator_Targets()
+    {
+        const string source = """
+            using ANcpLua.Analyzers.ExtensibleEnumMirror;
+
+            namespace TestNs
+            {
+                public readonly struct NoOpTarget : System.IEquatable<NoOpTarget>
+                {
+                    private readonly string? _value;
+                    public NoOpTarget(string value) { _value = value; }
+                    public static NoOpTarget Unknown { get; } = new("unknown");
+                    public static NoOpTarget Active { get; } = new("active");
+                    public static NoOpTarget @default { get; } = new("default");
+                    public bool Equals(NoOpTarget other) => string.Equals(_value, other._value, System.StringComparison.Ordinal);
+                    public override bool Equals(object? obj) => obj is NoOpTarget r && Equals(r);
+                    public override int GetHashCode() => _value?.GetHashCode() ?? 0;
+                }
+
+                public partial class Outer<T>
+                {
+                    [ExtensibleEnumMirror(typeof(NoOpTarget))]
+                    public partial record InnerMirror;
+                }
+
+                public partial class Outer<T, U>
+                {
+                    [ExtensibleEnumMirror(typeof(NoOpTarget))]
+                    public partial record InnerMirror;
+                }
+            }
+            """;
+
+        var result = GeneratorTestHelper.RunGenerator<ExtensibleEnumMirrorGenerator>(source);
+
+        result.RunResult.Diagnostics.Should().BeEmpty();
+        result.RunResult.GeneratedTrees.Should().HaveCount(3); // attribute + 2 distinct nested/generic mirrors
+
+        var errors = result.OutputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)
+            .Where(d => d.Severity == DiagnosticSeverity.Error)
+            .ToArray();
+
+        errors.Should().BeEmpty("nested, generic, record, keyword, Unknown-bearing, and operator-less targets must compile cleanly");
+    }
 }

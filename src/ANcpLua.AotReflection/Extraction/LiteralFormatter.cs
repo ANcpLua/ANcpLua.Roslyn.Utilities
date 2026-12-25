@@ -17,12 +17,19 @@ internal static class LiteralFormatter
 
     public static string? GetDefaultValueLiteral(IParameterSymbol parameter, CancellationToken cancellationToken)
     {
+        if (parameter.HasExplicitDefaultValue)
+        {
+            if (parameter.ExplicitDefaultValue is null && parameter.Type.IsValueType)
+                return $"default({parameter.Type.GetFullyQualifiedName()})";
+
+            if (FormatConstant(parameter.ExplicitDefaultValue, parameter.Type) is { } formatted)
+                return formatted;
+        }
+
         var syntax =
             parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) as ParameterSyntax;
         var fromSyntax = syntax?.Default?.Value.ToString().Trim();
-        return !string.IsNullOrWhiteSpace(fromSyntax)
-            ? fromSyntax
-            : FormatConstant(parameter.ExplicitDefaultValue, parameter.Type);
+        return !string.IsNullOrWhiteSpace(fromSyntax) ? fromSyntax : null;
     }
 
     private static string? FormatEnumConstant(object value, ITypeSymbol enumType, ITypeSymbol underlyingType)

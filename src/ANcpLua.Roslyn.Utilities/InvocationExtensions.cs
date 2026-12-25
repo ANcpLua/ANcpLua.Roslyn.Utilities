@@ -458,7 +458,7 @@ internal
 
     private static bool IsCancellationTokenType(this ITypeSymbol? type)
     {
-        if (type is not INamedTypeSymbol namedType || namedType.Name != "CancellationToken")
+        if (type is not INamedTypeSymbol { ContainingType: null, TypeArguments.Length: 0, Name: "CancellationToken" } namedType)
             return false;
 
         return namedType.ContainingNamespace.GetMetadataName() == "System.Threading";

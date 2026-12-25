@@ -20,9 +20,10 @@ internal static class OutputGenerator
         var blocks = 0;
         foreach (var declaration in type.DeclarationChain)
         {
+            // Omit generic constraint clauses: the C# compiler merges them from the user's partial
+            // declaration, and repeating raw constraint syntax without user `using`s triggers CS0246.
             sb.AppendLine(
                 $"{declaration.Modifiers} {declaration.Keyword} {declaration.Name}{declaration.TypeParameters}");
-            foreach (var clause in declaration.ConstraintClauses) sb.AppendLine(clause);
 
             sb.BeginBlock();
             blocks++;
@@ -39,7 +40,10 @@ internal static class OutputGenerator
 
     private static string GetHintName(TypeModel type)
     {
-        var typeName = string.Join("+", type.DeclarationChain.Select(static declaration => declaration.Name));
+        var typeName = string.Join("+", type.DeclarationChain.Select(static declaration =>
+            declaration.TypeParameterCount > 0
+                ? $"{declaration.Name}({declaration.TypeParameterCount.ToString(CultureInfo.InvariantCulture)})"
+                : declaration.Name));
         return string.IsNullOrWhiteSpace(type.Namespace)
             ? $"{typeName}.AotReflection.g.cs"
             : $"{type.Namespace}.{typeName}.AotReflection.g.cs";

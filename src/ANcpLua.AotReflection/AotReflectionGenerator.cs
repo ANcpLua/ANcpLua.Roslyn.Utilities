@@ -16,10 +16,8 @@ public sealed class AotReflectionGenerator : IIncrementalGenerator
 
         var types = typeFlows.ReportAndStop(context);
 
-        var files = types
+        types
             .Select(static (model, _) => OutputGenerator.GenerateOutput(model))
-            .CollectAsEquatableArray();
-
-        files.AddSources(context);
+            .AddSource(context);
     }
 }

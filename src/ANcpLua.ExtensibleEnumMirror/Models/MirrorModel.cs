@@ -5,9 +5,8 @@ namespace ANcpLua.Analyzers.ExtensibleEnumMirror.Models;
 ///     emit the mirror enum + helper methods without re-touching the semantic model.
 /// </summary>
 internal readonly record struct MirrorModel(
-    string MarkerNamespace,
-    string MarkerName,
-    string MarkerKeyword,
+    TypeDeclarationInfo MarkerDeclaration,
     string TargetFullyQualified,
     string TargetSimpleName,
+    bool TargetHasEqualityOperator,
     EquatableArray<string> KnownMembers);

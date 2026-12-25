@@ -17,6 +17,10 @@
     <ItemGroup>
         <ProjectReference
             Include="..\..\src\ANcpLua.AotReflection.Attributes\ANcpLua.Analyzers.AotReflection.Attributes.csproj"/>
+        <ProjectReference
+            Include="..\..\src\ANcpLua.AotReflection\ANcpLua.Analyzers.AotReflection.csproj"/>
+        <ProjectReference
+            Include="..\..\src\ANcpLua.Roslyn.Utilities.Testing\ANcpLua.Roslyn.Utilities.Testing.csproj"/>
     </ItemGroup>
 
     <!-- TUnit migration analyzers flag xUnit calls; this project uses xUnit deliberately. -->

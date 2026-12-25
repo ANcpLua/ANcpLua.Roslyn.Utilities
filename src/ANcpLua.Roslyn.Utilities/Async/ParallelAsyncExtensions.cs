@@ -67,7 +67,7 @@ internal
 
             void RecordFailure(Exception ex)
             {
-                if (ex is OperationCanceledException)
+                if (ex is OperationCanceledException && token.IsCancellationRequested)
                     return;
 
                 if (Interlocked.CompareExchange(ref failure, ex, null) is null)
@@ -212,7 +212,7 @@ internal
 
             void RecordFailure(Exception ex)
             {
-                if (ex is OperationCanceledException)
+                if (ex is OperationCanceledException && token.IsCancellationRequested)
                     return;
 
                 if (Interlocked.CompareExchange(ref failure, ex, null) is null)

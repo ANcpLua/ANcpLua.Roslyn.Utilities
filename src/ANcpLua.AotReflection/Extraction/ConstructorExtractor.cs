@@ -12,9 +12,8 @@ internal static class ConstructorExtractor
         var constructors = new List<ConstructorModel>();
         var constructorMatch = Match.Method().Constructor();
 
-        var members = options.IncludeInherited
-            ? type.GetAllMembers()
-            : type.GetMembers();
+        // Constructors are never inherited in C#; always inspect only the target type's own constructors.
+        var members = type.GetMembers();
 
         foreach (var member in members)
         {

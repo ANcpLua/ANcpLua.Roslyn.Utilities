@@ -33,7 +33,7 @@ internal static class FieldCodeGenerator
             sb.AppendLine(
                 $"ReflectionInfo = {GenerationHelpers.GetTypeOf(field.ContainingTypeFullyQualified)}.GetField({GenerationHelpers.StringLiteral(field.Name)}, {GenerationHelpers.BindingFlagsAll}),");
             sb.AppendLine($"Getter = {GetGetterExpression(field)},");
-            sb.AppendLine($"Setter = {GetSetterExpression(field)}");
+            sb.AppendLine($"Setter = {GetSetterExpression(field, type.IsValueType)}");
 
             sb.EndBlock("},");
         }
@@ -50,9 +50,10 @@ internal static class FieldCodeGenerator
             : $"obj => (({field.ContainingTypeFullyQualified})obj!).{field.Name}";
     }
 
-    private static string GetSetterExpression(FieldModel field)
+    private static string GetSetterExpression(FieldModel field, bool isValueType)
     {
-        if (field.IsConst || field.IsReadOnly) return "null";
+        // Mutating an unboxed copy of a value type fails to compile (CS0445) and cannot update the caller's struct.
+        if (field.IsConst || field.IsReadOnly || (isValueType && !field.IsStatic)) return "null";
 
         var castValue = $"({field.TypeFullyQualified})value!";
 

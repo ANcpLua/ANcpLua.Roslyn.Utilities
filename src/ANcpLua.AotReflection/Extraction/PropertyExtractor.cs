@@ -11,6 +11,7 @@ internal static class PropertyExtractor
     {
         var diagnostics = new List<DiagnosticInfo>();
         var properties = new List<PropertyModel>();
+        var seenNames = new HashSet<string>(StringComparer.Ordinal);
         var indexerMatch = Match.Property().Indexer();
 
         var members = options.IncludeInherited
@@ -25,7 +26,7 @@ internal static class PropertyExtractor
 
             if (property.IsImplicitlyDeclared) continue;
 
-            if (!options.IncludePrivate && property.DeclaredAccessibility != Accessibility.Public) continue;
+            if (!MemberAccessibility.IsAccessibleFrom(property, type, options.IncludePrivate)) continue;
 
             if (indexerMatch.Matches(property))
             {
@@ -36,8 +37,14 @@ internal static class PropertyExtractor
                 continue;
             }
 
-            var hasGetter = property.GetMethod is not null;
-            var hasSetter = property.SetMethod is not null;
+            // GetAllMembers walks derived-to-base; keep the most-derived declaration so generated switch
+            // statements never emit duplicate case labels for overridden or shadowed properties.
+            if (!seenNames.Add(property.Name)) continue;
+
+            var hasGetter = property.GetMethod is { } getter &&
+                            MemberAccessibility.IsAccessibleFrom(getter, type, options.IncludePrivate);
+            var hasSetter = property.SetMethod is { } setter &&
+                            MemberAccessibility.IsAccessibleFrom(setter, type, options.IncludePrivate);
 
             properties.Add(new PropertyModel(
                 property.Name,

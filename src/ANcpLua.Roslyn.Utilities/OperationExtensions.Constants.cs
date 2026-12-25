@@ -70,7 +70,7 @@ internal
     /// <seealso cref="IsConstantNull" />
     public static bool IsNull(this IOperation operation)
     {
-        return operation.IsKind(OperationKind.Literal) && operation.ConstantValue.Value is null;
+        return operation.IsKind(OperationKind.Literal) && operation.ConstantValue is { HasValue: true, Value: null };
     }
 
     /// <summary>

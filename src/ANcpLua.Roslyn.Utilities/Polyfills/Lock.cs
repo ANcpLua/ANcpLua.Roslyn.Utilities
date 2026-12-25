@@ -63,7 +63,8 @@ internal sealed class Lock
         /// </summary>
         public void Dispose()
         {
-            Monitor.Exit(_lock);
+            if (_lock is not null)
+                Monitor.Exit(_lock);
         }
     }
 }

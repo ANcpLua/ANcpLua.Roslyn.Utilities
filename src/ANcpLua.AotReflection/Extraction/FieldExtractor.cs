@@ -10,6 +10,7 @@ internal static class FieldExtractor
         CancellationToken cancellationToken)
     {
         var fields = new List<FieldModel>();
+        var seenNames = new HashSet<string>(StringComparer.Ordinal);
         var constMatch = Match.Field().Const();
 
         var members = options.IncludeInherited
@@ -26,7 +27,9 @@ internal static class FieldExtractor
 
             if (field.AssociatedSymbol is not null) continue;
 
-            if (!options.IncludePrivate && field.DeclaredAccessibility != Accessibility.Public) continue;
+            if (!MemberAccessibility.IsAccessibleFrom(field, type, options.IncludePrivate)) continue;
+
+            if (!seenNames.Add(field.Name)) continue;
 
             var isConst = constMatch.Matches(field) || field.IsConst;
             var constValue = isConst && field.HasConstantValue

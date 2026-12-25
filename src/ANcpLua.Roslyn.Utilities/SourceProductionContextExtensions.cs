@@ -262,11 +262,12 @@ internal
             new DiagnosticDescriptor(
                 id,
                 "Exception: ",
-                $"{exception}",
+                "{0}",
                 "Usage",
                 DiagnosticSeverity.Error,
                 true),
-            Location.None);
+            Location.None,
+            $"{exception}");
     }
 
     private static string GenerateHeader(string generatorName)

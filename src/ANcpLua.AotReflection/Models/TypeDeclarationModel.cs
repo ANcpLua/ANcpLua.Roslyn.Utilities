@@ -5,4 +5,4 @@ internal readonly record struct TypeDeclarationModel(
     string Keyword,
     string Modifiers,
     string TypeParameters,
-    EquatableArray<string> ConstraintClauses);
+    int TypeParameterCount);

@@ -66,15 +66,13 @@ public sealed class ExtensibleEnumMirrorGenerator : IIncrementalGenerator
 
         var flows = context.SyntaxProvider.ForAttributeWithMetadataName(
             AttributeFullName,
-            static (node, _) => node is ClassDeclarationSyntax or StructDeclarationSyntax,
+            static (node, _) => node is ClassDeclarationSyntax or StructDeclarationSyntax or RecordDeclarationSyntax,
             static (ctx, ct) => MirrorExtractor.Extract(ctx, ct));
 
         var models = flows.ReportAndStop(context);
 
-        var files = models
+        models
             .Select(static (model, _) => MirrorOutputGenerator.Generate(model))
-            .CollectAsEquatableArray();
-
-        files.AddSources(context);
+            .AddSource(context);
     }
 }

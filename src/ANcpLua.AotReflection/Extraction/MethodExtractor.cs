@@ -11,6 +11,7 @@ internal static class MethodExtractor
     {
         var methods = new List<MethodModel>();
         var diagnostics = new List<DiagnosticInfo>();
+        var overriddenBaseMethods = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
         var constructorMatch = Match.Method().Constructor();
         var finalizerMatch = Match.Method().Finalizer();
         var extensionMatch = Match.Method().Extension();
@@ -34,7 +35,12 @@ internal static class MethodExtractor
 
             if (method.MethodKind != MethodKind.Ordinary) continue;
 
-            if (!options.IncludePrivate && method.DeclaredAccessibility != Accessibility.Public) continue;
+            if (overriddenBaseMethods.Contains(method)) continue;
+
+            for (var overridden = method.OverriddenMethod; overridden is not null; overridden = overridden.OverriddenMethod)
+                overriddenBaseMethods.Add(overridden);
+
+            if (!MemberAccessibility.IsAccessibleFrom(method, type, options.IncludePrivate)) continue;
 
             if (genericMatch.Matches(method))
             {

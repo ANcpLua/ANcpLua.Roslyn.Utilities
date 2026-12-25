@@ -60,7 +60,7 @@ internal static class
 
             sb.AppendLine($"Accessibility = {GenerationHelpers.StringLiteral(constructor.Accessibility)},");
             sb.AppendLine($"ReflectionInfo = {GetConstructorInfoExpression(constructor)},");
-            sb.AppendLine($"Factory = {GetFactoryExpression(constructor)}");
+            sb.AppendLine($"Factory = {GetFactoryExpression(constructor, type.IsAbstract)}");
 
             sb.EndBlock("},");
         }
@@ -127,8 +127,11 @@ internal static class
             : $"(obj, args) => {callTarget}({arguments})";
     }
 
-    private static string GetFactoryExpression(ConstructorModel constructor)
+    private static string GetFactoryExpression(ConstructorModel constructor, bool isAbstract)
     {
+        // Abstract types cannot be instantiated directly with `new` (CS0144).
+        if (isAbstract) return "null";
+
         var arguments = GetArgumentList(constructor.Parameters);
         return $"args => new {constructor.ContainingTypeFullyQualified}({arguments})";
     }

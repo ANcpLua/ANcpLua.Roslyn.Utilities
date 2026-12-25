@@ -49,16 +49,13 @@ internal static class DeclarationChainExtractor
         }
 
         var typeParameters = declaration.TypeParameterList?.ToString().Trim() ?? string.Empty;
-        var constraints = declaration.ConstraintClauses
-            .Select(static clause => clause.ToString().Trim())
-            .Where(static clause => clause.Length > 0)
-            .ToArray();
+        var typeParameterCount = declaration.TypeParameterList?.Parameters.Count ?? 0;
 
         return new TypeDeclarationModel(
             declaration.Identifier.ValueText,
             keyword,
             string.Join(" ", modifiers),
             typeParameters,
-            constraints.Length is 0 ? default : constraints.ToEquatableArray());
+            typeParameterCount);
     }
 }

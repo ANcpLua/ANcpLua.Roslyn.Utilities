@@ -597,7 +597,7 @@ internal
         SourceProductionContext context)
     {
         flow.Report(context);
-        if (flow is { IsSuccess: true, Value: var files })
+        if (flow is { IsSuccess: true, Value: var files } && !files.IsDefaultOrEmpty)
             foreach (var file in files)
                 context.AddSource(file.Name, file.Text);
     }

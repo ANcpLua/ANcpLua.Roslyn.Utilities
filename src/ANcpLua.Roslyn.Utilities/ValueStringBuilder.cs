@@ -28,12 +28,17 @@ internal
     }
 
     /// <summary>
-    ///     Returns any rented buffers to the shared pool.
+    ///     Returns any rented buffers to the shared pool. Safe to call more than once.
     /// </summary>
-    public readonly void Dispose()
+    public void Dispose()
     {
-        if (_arrayFromPool is not null)
-            ArrayPool<char>.Shared.Return(_arrayFromPool);
+        var toReturn = _arrayFromPool;
+        _arrayFromPool = null;
+        _span = default;
+        _pos = 0;
+
+        if (toReturn is not null)
+            ArrayPool<char>.Shared.Return(toReturn);
     }
 
     /// <summary>
@@ -76,9 +81,13 @@ internal
 
     private void Grow(int additional)
     {
-        var newSize = Math.Max(_span.Length * 2, _pos + additional);
+        var required = (long)_pos + additional;
+        if (required > int.MaxValue)
+            throw new OutOfMemoryException("ValueStringBuilder exceeded maximum buffer capacity.");
+
+        var newSize = (int)Math.Min(int.MaxValue, Math.Max((long)_span.Length * 2, required));
         var newArray = ArrayPool<char>.Shared.Rent(newSize);
-        _span.CopyTo(newArray);
+        _span[.._pos].CopyTo(newArray);
 
         if (_arrayFromPool is not null)
             ArrayPool<char>.Shared.Return(_arrayFromPool);
@@ -93,7 +102,11 @@ internal
     /// <returns>The trimmed string representation.</returns>
     public readonly string ToTrimString()
     {
+#if NETSTANDARD2_0
         return new string(_span[.._pos].Trim().ToArray());
+#else
+        return new string(_span[.._pos].Trim());
+#endif
     }
 
     /// <summary>
@@ -102,6 +115,10 @@ internal
     /// <returns>The string representation.</returns>
     public readonly override string ToString()
     {
+#if NETSTANDARD2_0
         return new string(_span[.._pos].ToArray());
+#else
+        return new string(_span[.._pos]);
+#endif
     }
 }

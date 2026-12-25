@@ -204,8 +204,11 @@ internal static class ForbiddenTypeAnalyzer
 
                 var index = 0;
                 foreach (var element in collection)
+                {
                     if (element is not null)
-                        pending.Push((element, step, $"{path}[{index++}]", depth + 1));
+                        pending.Push((element, step, $"{path}[{index}]", depth + 1));
+                    index++;
+                }
                 continue;
             }
 
@@ -250,10 +253,18 @@ internal static class ForbiddenTypeAnalyzer
     /// </remarks>
     private static IEnumerable<FieldInfo> GetRelevantFields(Type type)
     {
-        return s_fieldCache.GetOrAdd(type,
-            static t => t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
-                                    BindingFlags.DeclaredOnly).Where(static f => !IsAllowedType(f.FieldType))
-                .ToArray());
+        return s_fieldCache.GetOrAdd(type, static t =>
+        {
+            var fields = new List<FieldInfo>();
+            for (var current = t; current is not null && current != typeof(object); current = current.BaseType)
+                foreach (var field in current.GetFields(
+                             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                             BindingFlags.DeclaredOnly))
+                    if (!IsAllowedType(field.FieldType))
+                        fields.Add(field);
+
+            return fields.ToArray();
+        });
     }
 
     /// <summary>

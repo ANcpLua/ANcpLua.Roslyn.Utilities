@@ -53,11 +53,12 @@ internal
             new DiagnosticDescriptor(
                 id,
                 "Exception: ",
-                ToString(),
+                "{0}",
                 "Usage",
                 DiagnosticSeverity.Error,
                 true),
-            Location.None);
+            Location.None,
+            ToString());
     }
 
     /// <summary>

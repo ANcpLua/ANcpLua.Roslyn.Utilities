@@ -8,6 +8,7 @@ internal readonly record struct TypeModel(
     bool IsStatic,
     bool IsSealed,
     bool IsAbstract,
+    bool IsValueType,
     string? BaseTypeFullyQualified,
     EquatableArray<string> Interfaces,
     EquatableArray<TypeDeclarationModel> DeclarationChain,
