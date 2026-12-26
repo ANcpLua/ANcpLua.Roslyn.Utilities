@@ -53,7 +53,7 @@
         <!-- renovate: datasource=nuget depName=TUnit.Core -->
         <TUnitCoreVersion>1.95.10</TUnitCoreVersion>
         <!-- renovate: datasource=nuget depName=bunit -->
-        <BunitVersion>2.15.2</BunitVersion>
+        <BunitVersion>2.16.3</BunitVersion>
         <!-- renovate: datasource=nuget depName=AngleSharp -->
         <AngleSharpVersion>1.11.4</AngleSharpVersion>
         <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
