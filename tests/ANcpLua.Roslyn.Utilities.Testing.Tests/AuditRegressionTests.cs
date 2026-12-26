@@ -210,6 +210,29 @@ public sealed class AuditRegressionTests
         violations.Should().NotContain(v => v.StepName == "SafeDefaultCollectionsStep");
     }
 
+    [Fact]
+    public void ForbiddenTypeAnalyzer_FallsBackToFieldInspectionWhenReferenceEnumerableThrowsNotImplementedOrNotSupported()
+    {
+        var tree = CSharpSyntaxTree.ParseText("class C {}", cancellationToken: TestContext.Current.CancellationToken);
+        var compilation = CSharpCompilation.Create("Probe", [tree]);
+        var driver = CSharpGeneratorDriver.Create(
+            [new ThrowingReferenceCollectionGenerator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(
+                IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
+
+        var violations = ForbiddenTypeAnalyzer.AnalyzeGeneratorRun(driver.GetRunResult());
+
+        violations.Should().Contain(v =>
+            v.StepName == "NotImplementedCollectionStep" &&
+            v.ForbiddenType == typeof(CSharpCompilation));
+        violations.Should().Contain(v =>
+            v.StepName == "NotSupportedCollectionStep" &&
+            v.ForbiddenType == typeof(CSharpCompilation));
+        violations.Should().NotContain(v => v.StepName == "SafeNotImplementedCollectionStep");
+    }
+
     private sealed class ForAttributeRawContextGenerator : IIncrementalGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -278,6 +301,52 @@ public sealed class AuditRegressionTests
         private readonly Compilation _hidden = hidden;
         public string Name => _hidden.AssemblyName ?? string.Empty;
         public IEnumerator GetEnumerator() => throw new InvalidOperationException("Cannot enumerate.");
+    }
+
+    private sealed class ThrowingReferenceCollectionGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            var safe = context.CompilationProvider
+                .Select(static (_, _) => new NotImplementedEnumerableClass<string>("safe"))
+                .WithTrackingName("SafeNotImplementedCollectionStep");
+            var notImplemented = context.CompilationProvider
+                .Select(static (comp, _) => new NotImplementedEnumerableClass<Compilation>(comp))
+                .WithTrackingName("NotImplementedCollectionStep");
+            var notSupported = context.CompilationProvider
+                .Select(static (comp, _) => new NotSupportedEnumerableClass<Compilation>(comp))
+                .WithTrackingName("NotSupportedCollectionStep");
+            context.RegisterSourceOutput(safe, static (spc, item) =>
+            {
+                _ = spc;
+                _ = item.Value;
+            });
+            context.RegisterSourceOutput(notImplemented, static (spc, item) =>
+            {
+                _ = spc;
+                _ = item.Value;
+            });
+            context.RegisterSourceOutput(notSupported, static (spc, item) =>
+            {
+                _ = spc;
+                _ = item.Value;
+            });
+        }
+    }
+
+    private sealed class NotImplementedEnumerableClass<T>(T value) : IEnumerable
+    {
+        public T Value { get; } = value;
+
+#pragma warning disable WD1003 // Fixture reproduces Roslyn SmallDictionary<K, V>.IEnumerable.GetEnumerator() throwing NotImplementedException.
+        IEnumerator IEnumerable.GetEnumerator() => throw new NotImplementedException();
+#pragma warning restore WD1003
+    }
+
+    private sealed class NotSupportedEnumerableClass<T>(T value) : IEnumerable
+    {
+        public T Value { get; } = value;
+        IEnumerator IEnumerable.GetEnumerator() => throw new NotSupportedException();
     }
 
     private sealed class InheritedForbiddenModelGenerator : IIncrementalGenerator

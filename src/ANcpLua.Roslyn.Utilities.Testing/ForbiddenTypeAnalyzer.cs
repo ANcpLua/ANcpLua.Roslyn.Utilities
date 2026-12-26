@@ -212,7 +212,8 @@ internal static class ForbiddenTypeAnalyzer
                 if (node is IEnumerable collection and not string)
                 {
                     // Default value-type collections (ImmutableArray<T>, Roslyn ImmutableSegmented*, ArraySegment<T>, etc.)
-                    // throw when enumerated; fall through to field inspection so any non-null reference fields are still walked.
+                    // and collections whose non-generic IEnumerable.GetEnumerator() throws (e.g. Roslyn SmallDictionary<K, V>)
+                    // fall through to field inspection so any non-null reference fields are still walked.
                     if (!IsDefaultValueTypeCollection(type, node) &&
                         TryEnqueueCollectionElements(collection, type, path, depth, pending))
                         continue;
@@ -274,6 +275,14 @@ internal static class ForbiddenTypeAnalyzer
         {
             return false;
         }
+        catch (NotImplementedException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
 
         try
         {
@@ -293,6 +302,14 @@ internal static class ForbiddenTypeAnalyzer
             return false;
         }
         catch (NullReferenceException) when (type.IsValueType)
+        {
+            return false;
+        }
+        catch (NotImplementedException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
         {
             return false;
         }
