@@ -149,7 +149,9 @@ public sealed class AuditRegressionTests
 
         var violations = ForbiddenTypeAnalyzer.AnalyzeGeneratorRun(driver.GetRunResult());
 
-        violations.Should().Contain(v => v.ForbiddenType == typeof(CSharpCompilation));
+        violations.Should().Contain(v =>
+            v.StepName == "DerivedModelStep" &&
+            v.ForbiddenType == typeof(CSharpCompilation));
     }
 
     [Fact]

@@ -161,58 +161,70 @@ internal static class ForbiddenTypeAnalyzer
         HashSet<object> visited = new(ReferenceEqualityComparer.Instance);
 
         // Use explicit stack for iterative traversal to avoid stack overflow on deep graphs
-        Stack<(object Node, string Step, string Path, int Depth)> pending = new();
+        Stack<(object Node, string Path, int Depth)> pending = new();
 
-        // Seed the stack with initial outputs
-        foreach (var (stepName, steps) in run.Results.SelectMany(static r => r.TrackedSteps))
-        foreach (var step in steps)
+        // Analyze each tracked step independently in deterministic order so a shared Roslyn
+        // instance (such as the compilation in Roslyn's built-in "Compilation" step) never
+        // suppresses violation detection in a user step that also retains it.
+        foreach (var (stepName, steps) in run.Results
+                     .SelectMany(static r => r.TrackedSteps)
+                     .OrderBy(static kv => kv.Key, StringComparer.Ordinal))
         {
-            if (step.Outputs.IsDefault)
-                continue;
-            foreach (var (output, _) in step.Outputs)
-                pending.Push((output, stepName, "Output", 0));
-        }
+            if (violations.Count >= MaxViolations)
+                break;
 
-        // Iterative depth-first traversal
-        while (pending.Count > 0 && violations.Count < MaxViolations)
-        {
-            var (node, step, path, depth) = pending.Pop();
+            visited.Clear();
+            pending.Clear();
 
-            // Skip nodes beyond maximum depth
-            if (depth >= MaxTraversalDepth)
-                continue;
-
-            var type = node.GetType();
-
-            // Cycle detection using reference equality
-            if (!type.IsValueType && !visited.Add(node))
-                continue;
-
-            if (IsForbiddenType(type))
+            foreach (var step in steps)
             {
-                violations.Add(new ForbiddenTypeViolation(step, type, path));
-                continue;
-            }
-
-            if (IsAllowedType(type))
-                continue;
-
-            // Handle collections - push elements onto stack
-            if (node is IEnumerable collection and not string)
-            {
-                // Default value-type collections (ImmutableArray<T>, Roslyn ImmutableSegmented*, ArraySegment<T>, etc.)
-                // throw when enumerated; fall through to field inspection so any non-null reference fields are still walked.
-                if (!IsDefaultValueTypeCollection(type, node) &&
-                    TryEnqueueCollectionElements(collection, type, step, path, depth, pending))
+                if (step.Outputs.IsDefault)
                     continue;
+                foreach (var (output, _) in step.Outputs)
+                    pending.Push((output, "Output", 0));
             }
 
-            // Handle object fields - push field values onto stack
-            foreach (var field in GetRelevantFields(type))
+            // Iterative depth-first traversal
+            while (pending.Count > 0 && violations.Count < MaxViolations)
             {
-                var value = field.GetValue(node);
-                if (value is not null)
-                    pending.Push((value, step, $"{path}.{field.Name}", depth + 1));
+                var (node, path, depth) = pending.Pop();
+
+                // Skip nodes beyond maximum depth
+                if (depth >= MaxTraversalDepth)
+                    continue;
+
+                var type = node.GetType();
+
+                // Cycle detection using reference equality (scoped to this step)
+                if (!type.IsValueType && !visited.Add(node))
+                    continue;
+
+                if (IsForbiddenType(type))
+                {
+                    violations.Add(new ForbiddenTypeViolation(stepName, type, path));
+                    continue;
+                }
+
+                if (IsAllowedType(type))
+                    continue;
+
+                // Handle collections - push elements onto stack
+                if (node is IEnumerable collection and not string)
+                {
+                    // Default value-type collections (ImmutableArray<T>, Roslyn ImmutableSegmented*, ArraySegment<T>, etc.)
+                    // throw when enumerated; fall through to field inspection so any non-null reference fields are still walked.
+                    if (!IsDefaultValueTypeCollection(type, node) &&
+                        TryEnqueueCollectionElements(collection, type, path, depth, pending))
+                        continue;
+                }
+
+                // Handle object fields - push field values onto stack
+                foreach (var field in GetRelevantFields(type))
+                {
+                    var value = field.GetValue(node);
+                    if (value is not null)
+                        pending.Push((value, $"{path}.{field.Name}", depth + 1));
+                }
             }
         }
 
@@ -245,10 +257,9 @@ internal static class ForbiddenTypeAnalyzer
     private static bool TryEnqueueCollectionElements(
         IEnumerable collection,
         Type type,
-        string step,
         string path,
         int depth,
-        Stack<(object Node, string Step, string Path, int Depth)> pending)
+        Stack<(object Node, string Path, int Depth)> pending)
     {
         IEnumerator enumerator;
         try
@@ -271,7 +282,7 @@ internal static class ForbiddenTypeAnalyzer
             {
                 var element = enumerator.Current;
                 if (element is not null)
-                    pending.Push((element, step, $"{path}[{index}]", depth + 1));
+                    pending.Push((element, $"{path}[{index}]", depth + 1));
                 index++;
             }
 
