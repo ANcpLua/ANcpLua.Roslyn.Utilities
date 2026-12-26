@@ -1,9 +1,12 @@
+using System.Collections;
+using System.Collections.Immutable;
 using ANcpLua.Roslyn.Utilities.Analyzers;
 using ANcpLua.Roslyn.Utilities.Async;
 using ANcpLua.Roslyn.Utilities.Testing;
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 
 namespace ANcpLua.Roslyn.Utilities.Testing.Tests;
@@ -147,6 +150,132 @@ public sealed class AuditRegressionTests
         var violations = ForbiddenTypeAnalyzer.AnalyzeGeneratorRun(driver.GetRunResult());
 
         violations.Should().Contain(v => v.ForbiddenType == typeof(CSharpCompilation));
+    }
+
+    [Fact]
+    public void ForbiddenTypeAnalyzer_DoesNotThrowOnForAttributeWithMetadataNameContext()
+    {
+        const string code = """
+            using System;
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class MarkerAttribute(string route) : Attribute
+            {
+                public string Route { get; } = route;
+            }
+
+            public static class Endpoints
+            {
+                [Marker("/cached")]
+                public static string Get() => "ok";
+            }
+            """;
+
+        var tree = CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken);
+        var compilation = CSharpCompilation.Create(
+            "Probe",
+            [tree],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)]);
+        var driver = CSharpGeneratorDriver.Create(
+            [new ForAttributeRawContextGenerator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(
+                IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
+
+        var act = () => ForbiddenTypeAnalyzer.AnalyzeGeneratorRun(driver.GetRunResult());
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void ForbiddenTypeAnalyzer_HandlesDefaultValueTypeCollectionsAndInspectsThrowingEnumeratorFields()
+    {
+        var tree = CSharpSyntaxTree.ParseText("class C {}", cancellationToken: TestContext.Current.CancellationToken);
+        var compilation = CSharpCompilation.Create("Probe", [tree]);
+        var driver = CSharpGeneratorDriver.Create(
+            [new DefaultValueCollectionGenerator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(
+                IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
+
+        var violations = ForbiddenTypeAnalyzer.AnalyzeGeneratorRun(driver.GetRunResult());
+
+        violations.Should().Contain(v =>
+            v.StepName == "ThrowingCollectionStep" &&
+            v.ForbiddenType == typeof(CSharpCompilation));
+        violations.Should().NotContain(v => v.StepName == "SafeDefaultCollectionsStep");
+    }
+
+    private sealed class ForAttributeRawContextGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            var attributed = context.SyntaxProvider
+                .ForAttributeWithMetadataName(
+                    "MarkerAttribute",
+                    static (node, _) => node is MethodDeclarationSyntax,
+                    static (ctx, _) => ctx)
+                .Select(static (ctx, _) => ctx.TargetSymbol.Name)
+                .WithTrackingName("EndpointName");
+            context.RegisterSourceOutput(attributed, static (_, _) => { });
+        }
+    }
+
+    private sealed class DefaultValueCollectionGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            var safe = context.CompilationProvider
+                .Select(static (_, _) => new ModelWithDefaultCollections(
+                    default,
+                    default,
+                    default,
+                    new DefaultThrowingEnumerableStruct(["alpha"])))
+                .WithTrackingName("SafeDefaultCollectionsStep");
+            var throwing = context.CompilationProvider
+                .Select(static (comp, _) => new ThrowingCollectionHolder(new ThrowingEnumerableStruct(comp)))
+                .WithTrackingName("ThrowingCollectionStep");
+            context.RegisterSourceOutput(safe, static (spc, m) =>
+            {
+                _ = spc;
+                _ = (m.DefaultImmutable, m.DefaultSegment, m.DefaultCustom, m.PopulatedCustom);
+            });
+            context.RegisterSourceOutput(throwing, static (spc, h) =>
+            {
+                _ = spc;
+                _ = h.Collection.Name;
+            });
+        }
+    }
+
+    private sealed class ModelWithDefaultCollections(
+        ImmutableArray<string> defaultImmutable,
+        ArraySegment<string> defaultSegment,
+        DefaultThrowingEnumerableStruct defaultCustom,
+        DefaultThrowingEnumerableStruct populatedCustom)
+    {
+        public ImmutableArray<string> DefaultImmutable { get; } = defaultImmutable;
+        public ArraySegment<string> DefaultSegment { get; } = defaultSegment;
+        public DefaultThrowingEnumerableStruct DefaultCustom { get; } = defaultCustom;
+        public DefaultThrowingEnumerableStruct PopulatedCustom { get; } = populatedCustom;
+    }
+
+    private readonly struct DefaultThrowingEnumerableStruct(string[] items) : IEnumerable
+    {
+        private readonly string[]? _items = items;
+        public bool IsDefault => _items is null;
+        public IEnumerator GetEnumerator() => _items!.GetEnumerator();
+    }
+
+    private sealed record ThrowingCollectionHolder(ThrowingEnumerableStruct Collection);
+
+    private readonly struct ThrowingEnumerableStruct(Compilation hidden) : IEnumerable
+    {
+        private readonly Compilation _hidden = hidden;
+        public string Name => _hidden.AssemblyName ?? string.Empty;
+        public IEnumerator GetEnumerator() => throw new InvalidOperationException("Cannot enumerate.");
     }
 
     private sealed class InheritedForbiddenModelGenerator : IIncrementalGenerator

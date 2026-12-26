@@ -109,6 +109,13 @@ internal static class ForbiddenTypeAnalyzer
     private static readonly ConcurrentDictionary<Type, FieldInfo[]> s_fieldCache = new();
 
     /// <summary>
+    ///     Thread-safe cache of parameterless boolean <c>IsDefault</c> properties on value-type collections
+    ///     (such as <see cref="System.Collections.Immutable.ImmutableArray{T}" /> and Roslyn's
+    ///     <c>ImmutableSegmented*</c> structs) whose default instances throw when enumerated.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, PropertyInfo?> s_isDefaultCache = new();
+
+    /// <summary>
     ///     Analyzes a generator run result for forbidden type violations.
     /// </summary>
     /// <param name="run">The generator driver run result to analyze.</param>
@@ -193,23 +200,11 @@ internal static class ForbiddenTypeAnalyzer
             // Handle collections - push elements onto stack
             if (node is IEnumerable collection and not string)
             {
-                // Skip default ImmutableArray<T> instances which throw on enumeration
-                if (type.IsGenericType &&
-                    type.GetGenericTypeDefinition().FullName == "System.Collections.Immutable.ImmutableArray`1")
-                {
-                    var isDefaultProp = type.GetProperty("IsDefault");
-                    if (isDefaultProp?.GetValue(node) is true)
-                        continue;
-                }
-
-                var index = 0;
-                foreach (var element in collection)
-                {
-                    if (element is not null)
-                        pending.Push((element, step, $"{path}[{index}]", depth + 1));
-                    index++;
-                }
-                continue;
+                // Default value-type collections (ImmutableArray<T>, Roslyn ImmutableSegmented*, ArraySegment<T>, etc.)
+                // throw when enumerated; fall through to field inspection so any non-null reference fields are still walked.
+                if (!IsDefaultValueTypeCollection(type, node) &&
+                    TryEnqueueCollectionElements(collection, type, step, path, depth, pending))
+                    continue;
             }
 
             // Handle object fields - push field values onto stack
@@ -222,6 +217,78 @@ internal static class ForbiddenTypeAnalyzer
         }
 
         return violations;
+    }
+
+    private static bool IsDefaultValueTypeCollection(Type type, object node)
+    {
+        if (!type.IsValueType)
+            return false;
+
+        var isDefaultProp = s_isDefaultCache.GetOrAdd(type, static t =>
+        {
+            var prop = t.GetProperty("IsDefault", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            return prop is { CanRead: true } &&
+                   prop.PropertyType == typeof(bool) &&
+                   prop.GetIndexParameters().Length == 0
+                ? prop
+                : null;
+        });
+
+        if (isDefaultProp is not null && isDefaultProp.GetValue(node) is true)
+            return true;
+
+        return type.IsGenericType &&
+               type.GetGenericTypeDefinition() == typeof(ArraySegment<>) &&
+               type.GetProperty("Array")?.GetValue(node) is null;
+    }
+
+    private static bool TryEnqueueCollectionElements(
+        IEnumerable collection,
+        Type type,
+        string step,
+        string path,
+        int depth,
+        Stack<(object Node, string Step, string Path, int Depth)> pending)
+    {
+        IEnumerator enumerator;
+        try
+        {
+            enumerator = collection.GetEnumerator();
+        }
+        catch (InvalidOperationException) when (type.IsValueType)
+        {
+            return false;
+        }
+        catch (NullReferenceException) when (type.IsValueType)
+        {
+            return false;
+        }
+
+        try
+        {
+            var index = 0;
+            while (enumerator.MoveNext())
+            {
+                var element = enumerator.Current;
+                if (element is not null)
+                    pending.Push((element, step, $"{path}[{index}]", depth + 1));
+                index++;
+            }
+
+            return true;
+        }
+        catch (InvalidOperationException) when (type.IsValueType)
+        {
+            return false;
+        }
+        catch (NullReferenceException) when (type.IsValueType)
+        {
+            return false;
+        }
+        finally
+        {
+            (enumerator as IDisposable)?.Dispose();
+        }
     }
 
     /// <summary>
