@@ -34,11 +34,11 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <PropertyGroup Label="Meziantou">
         <!-- renovate: datasource=nuget depName=Meziantou.Framework.FullPath -->
-        <MeziantouFullPathVersion>3.0.22</MeziantouFullPathVersion>
+        <MeziantouFullPathVersion>3.0.23</MeziantouFullPathVersion>
         <!-- renovate: datasource=nuget depName=Meziantou.Framework.TemporaryDirectory -->
-        <MeziantouTemporaryDirectoryVersion>3.0.22</MeziantouTemporaryDirectoryVersion>
+        <MeziantouTemporaryDirectoryVersion>3.0.23</MeziantouTemporaryDirectoryVersion>
         <!-- renovate: datasource=nuget depName=Meziantou.Framework.Threading -->
-        <MeziantouThreadingVersion>3.1.10</MeziantouThreadingVersion>
+        <MeziantouThreadingVersion>3.1.11</MeziantouThreadingVersion>
     </PropertyGroup>
 
     <!-- ═══════════════════════════════════════════════════════════════════════
