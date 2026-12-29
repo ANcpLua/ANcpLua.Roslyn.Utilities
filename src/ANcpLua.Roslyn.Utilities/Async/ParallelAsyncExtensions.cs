@@ -33,7 +33,7 @@ internal
         Func<TSource, CancellationToken, ValueTask<TResult>> selector,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        Guard.NotNull(source);
         Guard.NotNull(selector);
         Guard.Positive(degreeOfParallelism);
 
@@ -123,20 +123,7 @@ internal
                     token);
             }
 
-            var completion = Task.Run(
-                async () =>
-                {
-                    try
-                    {
-                        await producer.ConfigureAwait(false);
-                        await Task.WhenAll(workers).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        output.Writer.TryComplete(failure);
-                    }
-                },
-                CancellationToken.None);
+            var completion = CompleteOutputAsync();
 
             // The output channel completes with the first failure, so the reader throws it once the channel is
             // drained. A consumer that disposes mid-stream leaves through the finally and never sees one.
@@ -150,7 +137,7 @@ internal
             }
             finally
             {
-#pragma warning disable CA1849 // CancelAsync is unavailable on netstandard2.0
+#pragma warning disable CA1849 // CancelAsync needs .NET 8, and a consumer of the source package may target less
                 cts.Cancel();
 #pragma warning restore CA1849
                 try
@@ -159,6 +146,19 @@ internal
                 }
                 catch (OperationCanceledException)
                 {
+                }
+            }
+
+            async Task CompleteOutputAsync()
+            {
+                try
+                {
+                    await producer.ConfigureAwait(false);
+                    await Task.WhenAll(workers).ConfigureAwait(false);
+                }
+                finally
+                {
+                    output.Writer.TryComplete(failure);
                 }
             }
         }
@@ -183,7 +183,7 @@ internal
         Func<TSource, CancellationToken, ValueTask<TResult>> selector,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        Guard.NotNull(source);
         Guard.NotNull(selector);
         Guard.Positive(degreeOfParallelism);
 
