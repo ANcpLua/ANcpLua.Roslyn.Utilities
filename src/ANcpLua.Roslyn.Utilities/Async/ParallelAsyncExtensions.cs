@@ -1,7 +1,6 @@
 #if !NETSTANDARD
 using System;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
@@ -139,8 +138,8 @@ internal
                 },
                 CancellationToken.None);
 
-            // Code after this try/finally runs only once the reader has drained the channel. A consumer that
-            // disposes mid-stream leaves through the finally, so secondary worker errors never reach it.
+            // The output channel completes with the first failure, so the reader throws it once the channel is
+            // drained. A consumer that disposes mid-stream leaves through the finally and never sees one.
             try
             {
                 while (await output.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
@@ -162,9 +161,6 @@ internal
                 {
                 }
             }
-
-            if (failure is not null)
-                ExceptionDispatchInfo.Capture(failure).Throw();
         }
     }
 
@@ -173,6 +169,14 @@ internal
     ///     <paramref name="degreeOfParallelism" /> concurrent workers backed by channels,
     ///     yielding results in the <b>original source order</b>.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A result that finishes early waits for the ones before it. At most twice
+    ///         <paramref name="degreeOfParallelism" /> elements are in work or waiting, so one slow element
+    ///         stops the source instead of filling memory.
+    ///     </para>
+    ///     <para>Failures and cancellation behave as in <c>SelectParallel</c>.</para>
+    /// </remarks>
     public static IAsyncEnumerable<TResult> SelectParallelOrdered<TSource, TResult>(
         this IAsyncEnumerable<TSource> source,
         int degreeOfParallelism,
@@ -191,140 +195,41 @@ internal
             Func<TSource, CancellationToken, ValueTask<TResult>> selector,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            var capacity = degreeOfParallelism * 2;
-            var input = Channel.CreateBounded<(int Index, TSource Item)>(new BoundedChannelOptions(capacity)
+            // An element takes a place when it is read and gives it back when its result is next in line.
+            using var places = new SemaphoreSlim(degreeOfParallelism * 2);
+            var finished = Numbered(source, places, cancellationToken).SelectParallel(
+                degreeOfParallelism,
+                async (entry, token) =>
+                    (entry.Index, Result: await selector(entry.Item, token).ConfigureAwait(false)),
+                cancellationToken);
+
+            var waiting = new Dictionary<long, TResult>();
+            var nextIndex = 0L;
+            await foreach (var (index, result) in finished.ConfigureAwait(false))
             {
-                SingleWriter = true,
-                SingleReader = false,
-                FullMode = BoundedChannelFullMode.Wait
-            });
-
-            var output = Channel.CreateBounded<(int Index, TResult Result)>(new BoundedChannelOptions(capacity)
-            {
-                SingleWriter = false,
-                SingleReader = true,
-                FullMode = BoundedChannelFullMode.Wait
-            });
-
-            Exception? failure = null;
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var token = cts.Token;
-
-            void RecordFailure(Exception ex)
-            {
-                if (ex is OperationCanceledException && token.IsCancellationRequested)
-                    return;
-
-                if (Interlocked.CompareExchange(ref failure, ex, null) is null)
-                    cts.Cancel();
-            }
-
-            var producer = Task.Run(
-                async () =>
+                waiting.Add(index, result);
+                while (waiting.TryGetValue(nextIndex, out var next))
                 {
-                    try
-                    {
-                        var index = 0;
-                        await foreach (var item in source.WithCancellation(token).ConfigureAwait(false))
-                            await input.Writer.WriteAsync((index++, item), token).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested)
-                    {
-                    }
-                    catch (Exception ex)
-                    {
-                        RecordFailure(ex);
-                    }
-                    finally
-                    {
-                        input.Writer.TryComplete(failure);
-                    }
-                },
-                token);
-
-            var workers = new Task[degreeOfParallelism];
-            for (var w = 0; w < degreeOfParallelism; w++)
-            {
-                workers[w] = Task.Run(
-                    async () =>
-                    {
-                        try
-                        {
-                            while (await input.Reader.WaitToReadAsync(token).ConfigureAwait(false))
-                            {
-                                while (input.Reader.TryRead(out var entry))
-                                {
-                                    var result = await selector(entry.Item, token).ConfigureAwait(false);
-                                    await output.Writer.WriteAsync((entry.Index, result), token).ConfigureAwait(false);
-                                }
-                            }
-                        }
-                        catch (OperationCanceledException) when (token.IsCancellationRequested)
-                        {
-                        }
-                        catch (Exception ex)
-                        {
-                            RecordFailure(ex);
-                        }
-                    },
-                    token);
-            }
-
-            var completion = Task.Run(
-                async () =>
-                {
-                    try
-                    {
-                        await producer.ConfigureAwait(false);
-                        await Task.WhenAll(workers).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        output.Writer.TryComplete(failure);
-                    }
-                },
-                CancellationToken.None);
-
-            var pending = new SortedDictionary<int, TResult>();
-            var nextExpected = 0;
-
-            // As in Core(...): the failure rethrow and the gap check below run only after a full drain.
-            try
-            {
-                while (await output.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    while (output.Reader.TryRead(out var entry))
-                    {
-                        pending[entry.Index] = entry.Result;
-
-                        while (pending.TryGetValue(nextExpected, out var next))
-                        {
-                            pending.Remove(nextExpected);
-                            yield return next;
-                            nextExpected++;
-                        }
-                    }
+                    waiting.Remove(nextIndex);
+                    nextIndex++;
+                    places.Release();
+                    yield return next;
                 }
             }
-            finally
+        }
+
+        static async IAsyncEnumerable<(long Index, TSource Item)> Numbered(
+            IAsyncEnumerable<TSource> source,
+            SemaphoreSlim places,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var index = 0L;
+            await foreach (var item in source.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
-#pragma warning disable CA1849 // CancelAsync is unavailable on netstandard2.0
-                cts.Cancel();
-#pragma warning restore CA1849
-                try
-                {
-                    await completion.ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                }
+                await places.WaitAsync(cancellationToken).ConfigureAwait(false);
+                yield return (index, item);
+                index++;
             }
-
-            if (failure is not null)
-                ExceptionDispatchInfo.Capture(failure).Throw();
-
-            if (pending.Count > 0)
-                throw new InvalidOperationException("Ordered parallel sequence completed with a gap in the result stream.");
         }
     }
 }
